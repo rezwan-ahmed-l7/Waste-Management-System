@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "leaflet/dist/leaflet.css";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Organic sustainability palette with subtle neomorphic depth */
+    --gf-bg: #f1f5f1;
+    --gf-surface: #f7faf7;
+    --gf-surface-elevated: #ffffff;
+    --gf-surface-inset: #e8efe8;
+    --gf-border: rgba(16, 65, 42, 0.11);
+    --gf-shadow-light: rgba(255, 255, 255, 0.92);
+    --gf-shadow-dark: rgba(17, 45, 31, 0.08);
+    --gf-shadow-inset-dark: rgba(17, 45, 31, 0.09);
+  }
+
+  .dark {
+    --gf-bg: #0b130f;
+    --gf-surface: #111c16;
+    --gf-surface-elevated: #15231b;
+    --gf-surface-inset: #0a100d;
+    --gf-border: rgba(110, 231, 183, 0.12);
+    --gf-shadow-light: rgba(52, 211, 153, 0.04);
+    --gf-shadow-dark: rgba(0, 0, 0, 0.48);
+    --gf-shadow-inset-dark: rgba(0, 0, 0, 0.55);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: var(--gf-bg);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle, high-contrast neomorphic surfaces */
+.neo-surface {
+  background-color: var(--gf-surface);
+  border: 1px solid var(--gf-border);
+  box-shadow:
+    6px 6px 14px var(--gf-shadow-dark),
+    -4px -4px 10px var(--gf-shadow-light);
+}
+
+.neo-card {
+  background-color: var(--gf-surface-elevated);
+  border: 1px solid var(--gf-border);
+  box-shadow:
+    5px 5px 14px var(--gf-shadow-dark),
+    -4px -4px 10px var(--gf-shadow-light);
+}
+
+.neo-inset {
+  background-color: var(--gf-surface-inset);
+  border: 1px solid var(--gf-border);
+  box-shadow:
+    inset 3px 3px 7px var(--gf-shadow-inset-dark),
+    inset -3px -3px 7px var(--gf-shadow-light);
+}
+
+.neo-btn-secondary {
+  background-color: var(--gf-surface);
+  border: 1px solid var(--gf-border);
+  box-shadow:
+    3px 3px 8px var(--gf-shadow-dark),
+    -2px -2px 6px var(--gf-shadow-light);
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.neo-btn-secondary:hover {
+  background-color: var(--gf-surface-elevated);
+}
+
+.neo-btn-secondary:active {
+  box-shadow:
+    inset 2px 2px 5px var(--gf-shadow-inset-dark),
+    inset -2px -2px 5px var(--gf-shadow-light);
+}
+
+/* Fix Leaflet container z-index inside modals/drawers */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 10;
+}

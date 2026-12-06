@@ -1,0 +1,1078 @@
+# GREENFEST BAUST 2027 — FINAL PRODUCTION IMPLEMENTATION, DATABASE INTEGRITY, ROLE GOVERNANCE, NOTIFICATIONS, TESTING & PUBLISH-READY RELEASE
+
+## ROLE AND OBJECTIVE
+
+Act as a Principal Full-Stack Engineer, Senior Firebase Architect, Database Security Engineer, Application Security Reviewer, QA Engineer, and Production Release Engineer.
+
+You are continuing the EXISTING GreenFest BAUST 2027 application.
+
+This is the final implementation and release-preparation task.
+
+Your responsibility is to inspect the existing codebase, implement the remaining requirements, fix existing defects discovered during implementation, verify real database integration, test all available workflows, produce a successful production build, and leave the application ready for publishing through its existing Google AI Studio publishing workflow.
+
+This is NOT a request for a plan, mockup, prototype, or documentation-only response.
+
+**Execute the work in this order:**
+
+INSPECT → IMPLEMENT → VERIFY → FIX → TEST → BUILD → PUBLISH-READY PREPARATION → FINAL REPORT.
+
+Do not stop after describing the changes.
+
+The available execution budget is limited. Work efficiently, prioritize correctness, reuse existing code, avoid unnecessary redesign, and do not waste resources repeating previous audits.
+
+If something is already correctly implemented, verify it instead of rewriting it.
+
+---
+
+# 1. EXISTING PROJECT — ABSOLUTELY DO NOT REPLACE
+
+Firebase Project ID:
+
+`utilitarian-dominion-3bpf3`
+
+Firestore Database ID:
+
+`ai-studio-853ea243-c0d3-4b8a-a498-955241de40e4`
+
+Application:
+
+GreenFest BAUST 2027
+
+Firebase plan:
+
+Spark / Free only.
+
+Mandatory constraints:
+
+1. Continue using the existing Firebase project.
+2. Continue using the existing named Firestore database.
+3. Keep the existing Firebase Authentication.
+4. Keep the existing application architecture and working features.
+5. Do not create another Firebase project or database.
+6. Do not upgrade to Blaze.
+7. Do not introduce paid services.
+8. Do not use Cloud Functions, Cloud Run backend, Firebase Admin SDK, or paid infrastructure.
+9. Do not replace Firestore with mock arrays, localStorage, sessionStorage, or static fake data.
+10. Do not reset, delete, or blindly reseed production collections.
+11. Do not overwrite existing production roles without an approved migration.
+12. Do not delete real user records or historical data.
+13. Preserve existing contribution, reward, leaderboard, attendance, team, station, inventory, and application history.
+14. Preserve the existing GreenFest visual identity and responsive layouts.
+15. Maintain English and Bangla support.
+
+Do not create parallel authentication, notification, role, or database systems if an existing implementation can be extended safely.
+
+First inspect the latest workspace state. Do not assume previous implementation reports are automatically accurate.
+
+---
+
+# 2. FINAL ROLE ARCHITECTURE — STRICT SEPARATION
+
+The four operational roles must be:
+
+- `participant`
+- `volunteer`
+- `admin`
+- `super_admin`
+
+Normal accounts must have exactly one primary operational role.
+
+Expected role states:
+
+| Account type | Authoritative roles |
+|---|---|
+| Participant | `['participant']` |
+| Volunteer | `['volunteer']` |
+| Admin | `['admin']` |
+| Super Admin | `['super_admin']` |
+| Unassigned | `[]` or no role document |
+| Pending Volunteer applicant | No operational role |
+
+There must be NO automatic role bundling.
+
+Specific requirements:
+
+- Volunteer must not automatically receive Participant.
+- Participant must not automatically receive Volunteer.
+- Admin must not automatically receive Participant or Volunteer.
+- Super Admin must not automatically receive Admin, Participant, or Volunteer.
+- Plain authentication must not automatically register a Participant.
+- Volunteer application must not automatically grant Participant or Volunteer.
+- Volunteer approval must grant Volunteer only.
+
+## 2.1 Super Admin controlled role changes
+
+The Super Admin can explicitly change any user's primary operational role.
+
+Examples:
+
+Participant → Volunteer:
+- Remove active Participant authorization.
+- Grant Volunteer authorization.
+- Preserve all previous Participant records and history.
+
+Volunteer → Participant:
+- Remove Volunteer authorization.
+- Grant Participant authorization.
+- Preserve Volunteer application and attendance history.
+
+Volunteer → Admin:
+- Remove Volunteer authorization.
+- Grant Admin authorization.
+- Preserve all previous Volunteer records.
+
+Admin → Participant:
+- Remove Admin authorization.
+- Grant Participant authorization.
+- Preserve all previous Admin audit history.
+
+Admin → Volunteer:
+- Remove Admin authorization.
+- Grant Volunteer authorization.
+- Preserve all historical records.
+
+Any role → Unassigned:
+- Remove operational role.
+- Preserve identity and every historical record.
+- Do not delete the account or its records.
+
+Role changes must never delete:
+
+- `users/{uid}`
+- Contributions
+- Reward ledger
+- Reward claims
+- Leaderboard history
+- Teams
+- Attendance
+- Volunteer applications
+- Application review history
+- Audit logs
+- Other historical records
+
+Changing the role back must restore appropriate access to existing records without duplicating them.
+
+## 2.2 Existing users with legacy bundled roles
+
+The current database may contain accounts with:
+
+- `['participant', 'volunteer']`
+- `['admin', 'volunteer', 'participant']`
+- `['super_admin', 'admin', 'volunteer', 'participant']`
+
+Do NOT automatically migrate these documents during this task.
+
+Do NOT assume an account has no legitimate Participant history merely because it has no contributions.
+
+Do NOT remove Participant from existing Volunteers without an explicit reviewed migration.
+
+Prepare a read-only migration proposal if necessary, showing:
+
+- UID
+- Email
+- Current roles
+- Volunteer status
+- Existing activity indicators
+- Proposed primary role
+- Reason for classification
+- Ambiguity or manual review requirement
+
+Do not execute the migration.
+
+---
+
+# 3. PRESERVE THE EXISTING SUPER ADMIN ACCOUNT
+
+The currently established Admin account that serves as Super Admin must remain the existing Super Admin.
+
+Inspect the current bootstrap identity and preserve its exact configured UID/email identity.
+
+Do not invent a new Super Admin email.
+
+Do not replace the existing account.
+
+Do not create another Super Admin account unnecessarily.
+
+The bootstrap Super Admin must have:
+
+`['super_admin']`
+
+unless additional roles were explicitly and intentionally assigned.
+
+Do not automatically grant Participant, Volunteer, or Admin.
+
+Protect against:
+
+- Accidental demotion of the bootstrap Super Admin.
+- Accidental removal of the last active Super Admin.
+- Regular Admin privilege escalation.
+- Self-role modification by ordinary Admins.
+
+The application must clearly explain when an operation is blocked because the target is the protected bootstrap account or the last active Super Admin.
+
+---
+
+# 4. SUPER ADMIN CONTROL CENTER
+
+Create a dedicated section inside the existing dashboard.
+
+This must be a separate navigation section within the existing application, NOT another website.
+
+Navigation label:
+
+**Super Admin Control Center**
+
+Only verified Super Admin users can see and access it.
+
+Regular Admins must not see this navigation item and must not access its routes or data.
+
+## 4.1 User & Role Management
+
+Build a functional database-backed user management section.
+
+Show:
+
+- Display name.
+- Email.
+- UID.
+- Current operational role.
+- Account status.
+- Registration date, if available.
+- Volunteer application status, if available.
+- Assigned stations, if applicable.
+- Relevant activity summary.
+
+Required features:
+
+- Search by name, email, or UID.
+- Filter by Participant, Volunteer, Admin, Super Admin, Unassigned, Pending Applicant, Rejected, and Suspended.
+- View complete user details.
+- Change operational role.
+- Remove operational role.
+- Suspend/reactivate where supported.
+- View role-change history.
+
+Role changes must use an explicit primary-role selector, not ambiguous multi-role toggles.
+
+Before applying a change, show:
+
+- Current role.
+- New role.
+- Permissions being removed.
+- Permissions being granted.
+- Historical records that will remain untouched.
+
+Require confirmation for high-impact operations.
+
+Super Admin must be able to:
+
+- Promote Volunteer to Admin.
+- Demote Admin to Participant.
+- Demote Admin to Volunteer.
+- Promote Participant to Volunteer.
+- Promote Volunteer to Participant.
+- Remove any operational role.
+- Grant or revoke Super Admin where permitted.
+- Suspend/reactivate accounts where supported.
+
+All actions must be real Firestore operations.
+
+## 4.2 Volunteer Management
+
+Super Admin must be able to:
+
+- Review all Volunteer applications.
+- Approve or reject applications.
+- View rejection reasons.
+- Assign/reassign stations.
+- Suspend/reactivate Volunteers.
+- Remove Volunteer role.
+- Review application history.
+- Review attendance and activity.
+- Permit reapplication when appropriate.
+
+Regular Admin may handle normal Volunteer applications but cannot alter Admin/Super Admin privileges.
+
+## 4.3 Admin Management
+
+Only Super Admin can:
+
+- Promote users to Admin.
+- Demote Admins.
+- Remove Admin privileges.
+- Review Admin activity.
+- Suspend/reactivate Admin accounts where supported.
+- View Admin role history.
+
+Admin must not modify their own privileged role or another Admin's role.
+
+## 4.4 System Management
+
+Super Admin-only controls:
+
+- System configuration.
+- Platform-wide settings.
+- Security/audit monitoring.
+- Demo data management.
+- Permission governance.
+- Sensitive operational settings.
+
+Preserve all currently working Admin features.
+
+Do not remove existing functionality unnecessarily.
+
+---
+
+# 5. DATABASE-FIRST ROLE MANAGEMENT
+
+This is one of the most important requirements.
+
+Changing a role in the UI must actually change the authoritative Firestore data.
+
+Use existing collections:
+
+- `users/{uid}`
+- `userRoles/{uid}`
+- `volunteers/{uid}`
+- `auditLogs`
+
+For every role change:
+
+1. Authenticate the acting user.
+2. Read authoritative role information.
+3. Verify the actor's permissions.
+4. Validate the target account and requested role.
+5. Validate that the last Super Admin cannot be accidentally removed.
+6. Perform the required Firestore writes atomically where appropriate.
+7. Update `userRoles/{uid}`.
+8. Synchronize the corresponding Volunteer record when relevant.
+9. Create an audit log.
+10. Refresh the target user's authorization state.
+11. Update the current user's navigation if their own role was legitimately changed by Super Admin.
+12. Show success only after confirmed database writes.
+
+Important:
+
+- Do not update React state first and pretend the database has changed.
+- Do not display success before Firestore confirms the operation.
+- Do not swallow permission errors.
+- Do not silently fall back to another role.
+- Do not overwrite unrelated profile fields.
+- Do not modify historical points or rewards.
+
+Use Firestore transactions or safe atomic writes where supported.
+
+Respect Firestore transaction limitations and Security Rules.
+
+If a role change and its audit record cannot be committed safely together, explain the limitation and implement a safe, idempotent strategy.
+
+---
+
+# 6. VOLUNTEER APPLICATION LIFECYCLE
+
+Application data must persist across logout, browser refresh, and future login.
+
+Statuses:
+
+- `pending`
+- `approved`
+- `rejected`
+- `suspended`
+
+Reuse the existing `volunteers/{uid}` structure if suitable. Preserve existing application records.
+
+## 6.1 New Application
+
+When a user applies:
+
+- Authenticate the user.
+- Save applicant UID and application details.
+- Save submission timestamp.
+- Set status to `pending`.
+- Record the application attempt.
+- Notify all authorized Admins and Super Admins.
+- Do not grant Participant.
+- Do not grant Volunteer before approval.
+- Do not silently create a Participant role.
+
+## 6.2 Pending Application
+
+If the user logs out, closes the website, or returns later:
+
+- Authenticate normally.
+- Load the application from Firestore.
+- Detect the existing pending application.
+- Route the user to the Volunteer Application Status page.
+- Show a clear waiting message.
+- Show submission date and current status.
+- Do not send them to Participant portal.
+- Do not ask them to submit another application.
+- Do not lose their application details.
+
+## 6.3 Approved Application
+
+When authorized Admin or Super Admin approves:
+
+- Set application status to `approved`.
+- Save reviewer UID.
+- Save review timestamp.
+- Save assigned stations.
+- Grant Volunteer role only.
+- Create applicant notification.
+- Enable Volunteer Dashboard access only after confirmed role authorization.
+
+If the user was previously an explicitly registered Participant, follow the final strict-role policy: remove Participant authorization when granting Volunteer, but preserve all Participant history.
+
+## 6.4 Rejected Application
+
+When rejected:
+
+- Set status to `rejected`.
+- Require a rejection reason.
+- Save reviewer UID and review timestamp.
+- Notify applicant.
+- Show rejection reason after next login.
+- Provide an Apply Again option when permitted.
+
+Reapplication must:
+
+- Preserve the old application attempt.
+- Preserve previous rejection reason.
+- Record a new application attempt.
+- Set the current application status to pending.
+- Notify Admin and Super Admin again.
+- Never silently overwrite the previous review history.
+
+## 6.5 Suspended Volunteer
+
+When suspended:
+
+- Remove active Volunteer authorization.
+- Preserve all Volunteer records.
+- Preserve attendance and application history.
+- Show suspension reason.
+- Notify the affected user.
+- Permit authorized reactivation.
+
+After reactivation, grant Volunteer access only if the role and application state are valid.
+
+---
+
+# 7. FIRESTORE-BACKED NOTIFICATION SYSTEM — RED DOT REQUIRED
+
+Implement real persistent notifications.
+
+First inspect whether a notification collection already exists.
+
+If one exists, reuse it.
+
+Otherwise introduce:
+
+`notifications/{notificationId}`
+
+Each notification must be recipient-specific.
+
+Suggested fields:
+
+- `recipient_uid`
+- `type`
+- `title_en`
+- `title_bn`
+- `message_en`
+- `message_bn`
+- `related_collection`
+- `related_document_id`
+- `actor_uid`
+- `created_at`
+- `is_read`
+- `read_at`
+- `metadata`
+- `is_demo_seed`
+
+Use existing schema conventions where possible.
+
+## 7.1 Required notification events
+
+Volunteer events:
+
+- New Volunteer application → all authorized Admins and Super Admins.
+- Application approved → applicant.
+- Application rejected → applicant, including reason.
+- Volunteer suspended/reactivated → affected Volunteer.
+- Station assignment changed → affected Volunteer.
+- Volunteer role removed → affected user.
+
+Participant events:
+
+- New contribution submitted → relevant assigned Volunteer(s).
+- Volunteer verifies contribution → Admin and Super Admin.
+- Admin approves contribution → Participant.
+- Admin rejects contribution → Participant, including reason.
+- Contribution returned for correction → Participant, if supported.
+- Reward claim submitted → Admin.
+- Reward claim approved/rejected → Participant.
+
+Governance events:
+
+- User role changed → affected user and Super Admin.
+- Admin promoted/demoted → affected user and Super Admin.
+- Super Admin role changed → affected account and remaining Super Admin.
+- Account suspended/reactivated → affected user.
+- Important system configuration change → Super Admin.
+
+Announcement events:
+
+- New announcement → intended audience only.
+
+Never send notifications to unrelated users.
+
+## 7.2 Red Dot UI
+
+A red unread indicator is mandatory.
+
+Implement:
+
+- Notification bell with red dot when unread notifications exist.
+- Unread count when practical.
+- Red dots on relevant sidebar sections.
+- Red dot on Volunteer Applications when actionable unread application notifications exist.
+- Red dot on Contributions Queue when actionable unread contribution notifications exist.
+- Red dot on Reward Claims when relevant.
+- Red dot on Super Admin User & Role Management when relevant governance notifications exist.
+
+Important distinction:
+
+**Pending work count and unread notification count are separate.**
+
+Opening a queue must not automatically mean the underlying application or contribution has been completed.
+
+Clicking a notification must:
+
+- Navigate to the related record.
+- Mark the notification read in Firestore.
+- Remove the unread dot only after the read update succeeds.
+
+Read/unread state must persist across:
+
+- Browser refresh.
+- Logout/login.
+- Different sessions for the same account.
+
+Use real-time Firestore listeners.
+
+Do not use localStorage or hardcoded counts as the notification source.
+
+## 7.3 Notification security and reliability
+
+- Users can read only their own notifications.
+- Users can mark only their own notifications read.
+- Users cannot create arbitrary notifications for other recipients.
+- Users cannot alter recipient, actor, event type, or original event details.
+- Only authorized workflows can create notifications.
+- Prevent duplicate notifications through deterministic IDs or idempotency keys.
+- Do not create notifications before the underlying operation is committed.
+
+Use safe atomic Firestore writes when possible.
+
+Because this project is restricted to Firebase Spark and client-side Firestore workflows, implement notification creation in the existing authenticated workflow that performs the event.
+
+Do not claim background delivery or Cloud Functions triggers.
+
+If the application cannot guarantee notification creation after a partial failure, document the limitation and provide a safe retry mechanism.
+
+---
+
+# 8. CONTRIBUTION AND REWARD WORKFLOW
+
+Inspect the existing real contribution workflow.
+
+Expected flow:
+
+Participant submits contribution
+→ Assigned Volunteer sees queue
+→ Volunteer verifies or rejects
+→ Admin sees Stage 2 review queue
+→ Admin approves/rejects
+→ Participant receives notification
+→ Reward ledger, points, leaderboard, and statistics update according to existing business rules.
+
+Verify:
+
+- Participant can submit only their own contribution.
+- Volunteer can access only authorized assigned station queues.
+- Volunteer cannot approve their own contribution.
+- Admin cannot approve their own contribution.
+- Stage 2 approval is properly authorized.
+- Duplicate points cannot occur.
+- Duplicate reward ledger entries cannot occur.
+- Duplicate notifications cannot occur.
+- Points are awarded only at the intended final approval stage.
+- Rejection reasons are preserved.
+- Existing contribution records remain intact.
+
+Use existing transactions and domain logic wherever possible.
+
+Do not rewrite a working workflow unnecessarily.
+
+---
+
+# 9. FIRESTORE SECURITY RULES — REAL SECURITY, NOT UI SECURITY
+
+Inspect and update:
+
+- `firestore.rules`
+- `firebase/firestore.rules`
+
+Both files must remain byte-for-byte identical.
+
+Requirements:
+
+1. Default deny.
+2. No self-role escalation.
+3. No automatic Participant/Volunteer bundling.
+4. Volunteer access requires the actual Volunteer role.
+5. Pending application does not imply Volunteer authorization.
+6. Admin cannot grant or revoke Admin/Super Admin.
+7. Admin cannot modify another Admin or Super Admin.
+8. Only Super Admin can manage privileged roles.
+9. Super Admin can manage operational roles.
+10. No unauthorized self-role modification.
+11. Notification recipient privacy is enforced.
+12. Audit logs cannot be modified by ordinary users.
+13. Contribution/reward transaction permissions remain valid.
+14. Unverified accounts cannot perform protected writes.
+15. Demo data remains isolated.
+16. Unauthorized users cannot read private applications or unrelated queues.
+17. No privilege escalation through forged role arrays.
+
+Super Admin privileges must be enforced by Firestore Security Rules, not only client-side React checks.
+
+Use exact field validation and safe transition checks.
+
+Do not open broad writes to arbitrary fields just to make the Super Admin UI work.
+
+Verify the rules against actual client operations.
+
+If any requested privileged operation cannot be safely enforced using the current Spark/client-only architecture, preserve security and report the limitation instead of creating a loophole.
+
+Do not claim that local rules are deployed.
+
+---
+
+# 10. AUDIT LOGGING
+
+Every important privileged action must create a persistent audit record.
+
+Include:
+
+- actor_uid
+- target_uid
+- action
+- old_value
+- new_value
+- reason
+- timestamp
+- related_document_id
+
+Required events:
+
+- Role assigned.
+- Role removed.
+- Role changed.
+- Admin promoted/demoted.
+- Super Admin privilege changed.
+- Volunteer approved/rejected.
+- Volunteer suspended/reactivated.
+- Station assignment changed.
+- Account suspended/reactivated.
+- Important system configuration changed.
+
+Audit records must be immutable to ordinary users and Admins.
+
+Super Admin can view complete audit history.
+
+Preserve existing audit records.
+
+---
+
+# 11. AUTHENTICATION AND ROUTING
+
+Verify both Email/Password and Google Sign-In.
+
+Expected routing:
+
+- Unassigned authenticated account → Complete Registration.
+- Explicit Participant → Participant portal.
+- Volunteer applicant pending → Volunteer Application Status page.
+- Rejected applicant → Rejection status + Reapply option where permitted.
+- Approved Volunteer → Volunteer portal.
+- Suspended Volunteer → Suspension status page.
+- Admin → Admin portal.
+- Super Admin → Super Admin-capable Admin portal.
+
+Do not use Participant as a default fallback.
+
+Do not route a pending Volunteer applicant to Participant.
+
+Handle missing role documents, loading errors, and permission errors explicitly.
+
+Never grant access because role loading failed.
+
+A successful login is not equivalent to successful role authorization.
+
+---
+
+# 12. BILINGUAL UI AND QUALITY
+
+Preserve the existing premium GreenFest design.
+
+All new UI must support English and Bangla.
+
+Provide:
+
+- Loading states.
+- Empty states.
+- Error states.
+- Retry actions.
+- Confirmation dialogs.
+- Success feedback after confirmed writes.
+- Clear permission-denied messages.
+- Clear rejection and suspension reasons.
+- Accessible red unread indicators.
+- Responsive desktop and mobile layouts.
+
+Do not redesign unrelated pages.
+
+Do not expose privileged controls to unauthorized roles.
+
+Do not display fake notification counts.
+
+Do not label real users as Demo or Sample.
+
+Keep all existing working navigation and features.
+
+---
+
+# 13. TESTING — RUN EVERYTHING AVAILABLE
+
+Inspect the existing test scripts and use the correct commands for this project.
+
+Test role transitions:
+
+1. Participant remains Participant only.
+2. Volunteer remains Volunteer only.
+3. Admin remains Admin only.
+4. Super Admin remains Super Admin only.
+5. Participant → Volunteer.
+6. Volunteer → Participant.
+7. Volunteer → Admin.
+8. Admin → Participant.
+9. Admin → Volunteer.
+10. Admin cannot grant Admin.
+11. Admin cannot grant Super Admin.
+12. Admin cannot modify another Admin.
+13. Admin cannot modify Super Admin.
+14. Super Admin can change operational roles.
+15. Super Admin can promote/demote Admin.
+16. Last Super Admin protection works.
+17. Role changes preserve historical data.
+18. Unassigned accounts receive no protected portal.
+
+Test Volunteer lifecycle:
+
+19. Application persists after logout/login.
+20. Pending application receives no automatic Participant role.
+21. Approval grants Volunteer.
+22. Rejection displays reason.
+23. Rejected applicant can reapply where permitted.
+24. Previous application history remains.
+25. Suspended Volunteer loses access.
+26. Reactivated Volunteer regains authorized access.
+
+Test notifications:
+
+27. New application notifies Admin/Super Admin.
+28. Contribution submission notifies relevant Volunteer.
+29. Volunteer verification notifies Admin.
+30. Final contribution result notifies Participant.
+31. Notification read state persists.
+32. Red dot updates from Firestore.
+33. Unauthorized user cannot read another user's notifications.
+34. Repeated operations do not create duplicate notifications.
+
+Test security:
+
+35. Role escalation is blocked by Firestore Rules.
+36. Admin/Super Admin boundaries are enforced.
+37. Notification privacy is enforced.
+38. Rules mirror files are identical.
+39. Existing contribution/reward transactions remain authorized.
+40. Demo data remains isolated.
+
+Run the existing:
+
+- ESLint.
+- TypeScript type check.
+- Automated tests.
+- Firestore rules tests.
+- Production build.
+
+If the repository has these scripts, run:
+
+`npx eslint .`
+
+`npm run lint`
+
+`npx tsx --test tests/*.test.ts firestore.rules.test.ts`
+
+`npm run build`
+
+If scripts differ, inspect `package.json` and use the correct equivalent commands.
+
+Fix discovered errors and rerun affected tests.
+
+If Firebase Emulator Suite is available, run actual Firestore Security Rules tests.
+
+If unavailable, clearly label static rule checks separately from emulator tests.
+
+Never claim emulator or live Firebase verification if it was not performed.
+
+---
+
+# 14. FINAL PRODUCTION BUILD AND PUBLISH-READY PREPARATION
+
+After implementation and testing:
+
+1. Verify Firebase project ID.
+2. Verify named Firestore database ID.
+3. Check production Firebase configuration.
+4. Check all required environment variables.
+5. Check for exposed secrets or API keys.
+6. Check authentication redirects.
+7. Check all application routes.
+8. Check Firestore rules mirror parity.
+9. Check that all new UI actions use actual Firestore operations.
+10. Check for broken imports and unused or missing modules.
+11. Run final ESLint.
+12. Run final TypeScript check.
+13. Run final automated tests.
+14. Run final production build.
+15. Resolve all build errors.
+16. Confirm the final build output exists.
+
+The existing published application URL is:
+
+`https://greenfest-baust-2027.ai.studio`
+
+Preserve the existing application identity and publishing workflow.
+
+Do not switch to Firebase Hosting.
+
+Prepare the application for the existing Google AI Studio publishing workflow.
+
+If the platform supports safely publishing the completed build to the existing app and the required authorization is available, publish it.
+
+Otherwise leave the project fully publish-ready and explicitly report that the manual Publish action remains.
+
+Do not claim publishing succeeded unless the platform confirms it.
+
+Do not deploy Firestore Security Rules or execute production data migration without explicit authorization.
+
+---
+
+# 15. PRODUCTION DATA SAFETY
+
+This task must not perform production role migration.
+
+Do not:
+
+- Reset Firestore.
+- Delete existing accounts.
+- Delete historical records.
+- Bulk overwrite role documents.
+- Remove Participant roles based only on missing contribution history.
+- Modify real users to match demo assumptions.
+- Replace real data with sample data.
+- Change existing reward balances.
+
+If legacy migration is needed, prepare a read-only report with proposed changes and ambiguous accounts.
+
+No production migration without explicit approval.
+
+---
+
+# 16. FINAL QUALITY GATE — NO FALSE SUCCESS
+
+Before declaring completion, perform a final end-to-end consistency review.
+
+Do not prioritize finishing quickly over correctness.
+
+Verify:
+
+- No TypeScript errors.
+- No ESLint errors.
+- No broken imports.
+- No missing translations.
+- No broken routes.
+- No duplicate role-management implementations.
+- No conflicting role defaults.
+- No unauthorized portal fallback.
+- No UI-only privileged operations.
+- Every role-changing action persists to Firestore.
+- Every privileged operation is protected by Firestore Rules.
+- Every role transition preserves historical data.
+- Notifications are actually persisted in Firestore.
+- Notification recipients are correct.
+- Read/unread state persists.
+- Red dots reflect real unread state.
+- Volunteer application state survives logout/login.
+- Reapplication preserves previous history.
+- Contribution and reward workflows remain correct.
+- The existing Super Admin account retains authority.
+- Regular Admin cannot perform Super Admin operations.
+- Production build succeeds.
+
+If a requirement cannot be fully verified, mark it as NOT LIVE-VERIFIED.
+
+Never disguise a limitation as success.
+
+Never claim zero errors unless the actual checks completed successfully.
+
+---
+
+# 17. EXECUTION PRIORITY — LIMITED AVAILABLE BUDGET
+
+Use the remaining execution budget efficiently.
+
+Priority 1:
+- Correct role separation.
+- Preserve existing Super Admin.
+- Database-backed Super Admin role management.
+- Firestore Security Rules.
+
+Priority 2:
+- Persistent Volunteer application lifecycle.
+- Correct login routing.
+- Admin/Super Admin application notifications.
+- Red dot notification system.
+
+Priority 3:
+- Contribution workflow notifications.
+- Audit history.
+- Bilingual UI.
+
+Priority 4:
+- Full tests.
+- Final build.
+- Publish-ready checks.
+
+Avoid:
+
+- Repeating previous reports.
+- Rewriting working modules.
+- Unnecessary visual redesign.
+- Adding redundant collections.
+- Long planning phases.
+- Creating documentation instead of implementing functionality.
+
+If the budget is insufficient for a safe feature, do not fake it. Preserve the existing safe behavior, clearly identify the incomplete feature, and continue with the remaining high-priority work.
+
+---
+
+# 18. FINAL DELIVERY REPORT
+
+After completing the work, provide a concise but technically accurate report with these sections:
+
+### A. Implementation Summary
+What was actually changed.
+
+### B. Files Changed
+Exact filenames and purpose.
+
+### C. Final Role Matrix
+Participant, Volunteer, Admin, Super Admin, and Unassigned permissions.
+
+### D. Super Admin Control Center
+Which controls are implemented and database-backed.
+
+### E. Volunteer Lifecycle
+Pending, approved, rejected, reapplication, suspended, and login persistence.
+
+### F. Notifications
+Firestore collection/schema, event coverage, recipient logic, read/unread persistence, red-dot behavior.
+
+### G. Database Integrity
+Collections and fields changed, transaction behavior, historical data preservation.
+
+### H. Security Rules
+Exact rule changes and privilege boundaries.
+
+### I. Testing Results
+Actual command outputs and pass/fail counts.
+
+### J. Production Build
+Whether `npm run build` succeeded.
+
+### K. Verification Level
+Clearly separate:
+
+- Implemented and locally verified.
+- Tested with automated tests.
+- Tested with Firebase Emulator.
+- Tested against live Firebase.
+- Not live-verified.
+
+### L. Deployment and Publishing
+Clearly state:
+
+- Firestore rules deployed or not.
+- Production data migrated or not.
+- Google AI Studio app published or not.
+- Existing application URL.
+- Any remaining manual actions.
+
+### M. Remaining Issues
+List unresolved issues by Critical, High, Medium, and Low severity.
+
+Use these explicit status labels:
+
+- IMPLEMENTED AND VERIFIED
+- IMPLEMENTED BUT NOT LIVE-VERIFIED
+- TESTED LOCALLY
+- REQUIRES FIREBASE DEPLOYMENT
+- REQUIRES MANUAL PUBLISH
+- NOT IMPLEMENTED / BLOCKED
+
+Do not invent test results.
+
+Do not claim a database operation succeeded unless it was actually confirmed.
+
+Do not claim the app is production-ready if critical security or build failures remain.
+
+---
+
+# FINAL EXECUTION DIRECTIVE
+
+Begin inspecting the existing workspace immediately.
+
+Implement the remaining requirements directly in the existing application.
+
+Reuse working code.
+
+Fix actual defects.
+
+Verify database integration.
+
+Run all available tests.
+
+Resolve errors.
+
+Generate a successful production build.
+
+Prepare the existing Google AI Studio application for publishing.
+
+Preserve all existing production data.
+
+Do not perform unauthorized migration or deployment.
+
+**The final result must be a genuinely working, database-backed GreenFest application—not merely a visually updated interface or a successful-looking report.**

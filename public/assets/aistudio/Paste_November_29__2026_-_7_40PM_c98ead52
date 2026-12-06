@@ -1,0 +1,2844 @@
+# MASTER IMPLEMENTATION PROMPT
+## GreenFest — BAUST Campus Cleaning, Waste Segregation & Maintenance Management System
+
+Act as a senior full-stack software architect, Firebase/Firestore engineer, database designer, UI/UX designer, security engineer, QA engineer and deployment engineer.
+
+Your task is to transform my EXISTING GreenFest web application into a fully functional, database-connected Campus Cleaning, Waste Segregation, Maintenance and Monitoring Management System for Bangladesh Army University of Science and Technology (BAUST).
+
+This is NOT a request to create a new project.
+
+You must inspect, redesign, implement, integrate, test and prepare the EXISTING application for publishing while preserving its existing Firebase project, Firebase authentication, Firestore database, existing data and working infrastructure.
+
+Do not stop after planning, writing an implementation report or creating mockups. Execute the actual implementation wherever the available environment permits.
+
+---
+
+# 1. PROJECT IDENTITY
+
+Application Name: GreenFest
+
+New System Name:
+GreenFest — BAUST Campus Cleaning & Waste Management System
+
+Institution:
+Bangladesh Army University of Science and Technology (BAUST)
+
+Primary Purpose:
+
+Build a practical campus cleaning and waste management system that manages:
+
+- Daily cleaning operations.
+- Cleaner assignments and zone responsibilities.
+- Academic building floor-wise cleaning.
+- Dustbin monitoring and maintenance.
+- Daily cleaning routines.
+- Cleaning task assignment and completion.
+- Attendance monitoring.
+- Campus cleanliness issue reporting.
+- Assigned-zone issue notification.
+- Waste segregation.
+- Waste collection and collection point monitoring.
+- Garden, lawn and outdoor maintenance.
+- Admin monitoring, accountability and reporting.
+- Public campus cleanliness awareness.
+
+This application must function as a real operational management system rather than a static presentation dashboard.
+
+The system must be mobile-friendly, responsive, database-driven, secure, understandable and easy to demonstrate to university faculty.
+
+---
+
+# 2. CRITICAL PROJECT PRESERVATION RULES
+
+Before making any modification, inspect the entire existing application and understand its architecture.
+
+Inspect:
+
+- Existing React/Vite/Next.js or other framework.
+- Existing source structure.
+- Existing Firebase configuration.
+- Existing Firebase Authentication.
+- Existing Firestore database.
+- Existing collections and document structures.
+- Existing Firestore Security Rules.
+- Existing Firebase indexes.
+- Existing role and permission implementation.
+- Existing routes and navigation.
+- Existing login, registration and onboarding flows.
+- Existing admin portal.
+- Existing participant portal.
+- Existing volunteer/cleaner functionality.
+- Existing database connections.
+- Existing published application configuration.
+- Existing bilingual support, if implemented.
+- Existing working components and reusable UI.
+- Existing Firebase project and database identifiers.
+
+Current Firebase Project ID:
+
+utilitarian-dominion-3bpf3
+
+Current Firestore Database ID:
+
+ai-studio-853ea243-c0d3-4b8a-a498-955241de40e4
+
+Use the existing project and database if they are still configured in the application.
+
+## Never:
+
+- Create a new Firebase project.
+- Create a new application as a separate replacement.
+- Reset the existing Firestore database.
+- Delete existing Firebase Authentication users.
+- Delete existing administrator accounts.
+- Delete existing role records.
+- Delete existing historical records.
+- Overwrite the entire database with seed data.
+- Replace the existing Firebase configuration with a different project.
+- Break the existing authentication flow without a replacement.
+- Create fake success states for database operations.
+- Make dashboards display hardcoded statistics while pretending they are live.
+- Use localStorage as a substitute for the real database.
+- Use mock data as the default operational data source.
+- Introduce paid services or require a billing upgrade.
+- Make any unnecessary destructive database migration.
+
+If the existing database contains data from the previous GreenFest participant, contribution, reward or leaderboard system, preserve it.
+
+Legacy data may be hidden from the new operational interface if no longer relevant, but must not be silently deleted.
+
+If structural migration is required:
+
+1. Identify the existing structure.
+2. Explain the migration strategy internally through your implementation documentation.
+3. Make backward-compatible changes whenever possible.
+4. Create new structures without destructive overwriting.
+5. Preserve historical data.
+6. Avoid unnecessary duplicate records.
+7. Make migrations idempotent.
+8. Do not automatically migrate, delete or overwrite user records without ensuring the operation is safe.
+9. If an irreversible migration is required, stop that particular operation and clearly explain what requires approval.
+
+---
+
+# 3. FREE FIREBASE REQUIREMENT
+
+Use Firebase Spark/free-plan-compatible functionality.
+
+The architecture must avoid mandatory billing.
+
+Use only the services necessary from the existing Firebase project:
+
+- Firebase Authentication.
+- Cloud Firestore.
+- Existing AI Studio hosting/publishing environment.
+
+Do not require:
+
+- Cloud Functions.
+- Cloud Run.
+- Firebase Storage.
+- Paid APIs.
+- External paid notification providers.
+- Paid hosting.
+- Third-party analytics that require payment.
+- Server-side background processing requiring Blaze.
+- Firebase Admin SDK in the client.
+- Secret keys embedded in client code.
+
+Do not implement photo uploads.
+
+Issue reports, task records, attendance and waste records should use text-based descriptions and database records.
+
+If a feature cannot be safely implemented without a paid backend service, redesign it to work within Firebase Spark constraints and clearly explain its limitation.
+
+Do not claim that a feature provides background delivery, server-side automation or guaranteed security unless it is actually implemented.
+
+---
+
+# 4. SYSTEM ROLES AND PERMISSIONS
+
+Keep the system simple.
+
+There are only three main application roles:
+
+1. Admin
+2. Cleaner
+3. Participant
+
+Do not create separate Supervisor, Inspector, Waste Manager or Collector roles.
+
+The Admin is the operational supervisor.
+
+Collection verification duties may be assigned to an existing Admin or Cleaner without creating a new permanent role.
+
+## 4.1 Admin
+
+The Admin has operational control of the system.
+
+Admin permissions:
+
+- Access the Admin dashboard.
+- Manage zones.
+- Manage buildings, floors and areas.
+- Manage dustbins and bin locations.
+- Manage cleaner profiles and assignments.
+- Approve or reject cleaner account requests if the existing registration system supports approval.
+- Assign cleaners to zones.
+- Assign cleaners to floors and areas.
+- Configure cleaning schedules.
+- Create and assign cleaning tasks.
+- Create maintenance tasks.
+- Schedule lawn and garden maintenance.
+- Manage attendance windows.
+- View attendance records.
+- Correct attendance records with an audit trail.
+- Manage issue reports.
+- Assign or reassign issues.
+- Verify completed reports where applicable.
+- Reopen reports when necessary.
+- View all operational notifications.
+- Manage collection point records.
+- Assign collection verification duties.
+- View waste collection records.
+- Manage waste categories.
+- View operational analytics.
+- View overdue tasks.
+- View unresolved issues.
+- View cleaner performance.
+- View zone and floor performance.
+- Manage announcements and awareness content if retained.
+- View audit logs.
+- Manage system operational settings.
+
+Admin should not be able to delete critical historical records without safeguards.
+
+Destructive operations must require confirmation.
+
+## 4.2 Cleaner
+
+A Cleaner is an operational employee responsible for assigned cleaning areas.
+
+Cleaner permissions must be limited to assigned areas, tasks and responsibilities.
+
+Cleaner portal:
+
+- My Dashboard.
+- My Attendance.
+- My Tasks.
+- My Assigned Zones.
+- My Floors and Areas.
+- My Cleaning Rounds.
+- My Maintenance Tasks.
+- My Assigned Issues.
+- My Collection Point Tasks.
+- My Task History.
+- My Notices.
+
+A Cleaner can:
+
+- View their own profile.
+- View assigned zones.
+- View assigned floors and areas.
+- View assigned dustbins.
+- View assigned cleaning tasks.
+- Start assigned tasks.
+- Mark tasks as completed.
+- Submit task completion notes.
+- Submit attendance within an active attendance window.
+- View assigned zone issues.
+- Respond to assigned issues.
+- Mark an issue as in progress.
+- Submit resolution notes.
+- Mark an issue resolved.
+- Submit waste collection records for their assigned zone.
+- Complete assigned waste collection checklists.
+- View their own attendance history.
+- View their own completed task history.
+- View relevant notices.
+
+A Cleaner must NOT:
+
+- View other cleaners' private profiles.
+- Modify other cleaners' assignments.
+- Modify system settings.
+- Manage other users.
+- Approve their own account or role.
+- Create Admin accounts.
+- Change their role.
+- Modify attendance records after submission unless an explicitly permitted correction workflow exists.
+- Delete historical tasks.
+- Delete issue reports.
+- Access other zones without explicit assignment.
+- Change the status of unrelated issues.
+- Access Admin-only dashboards.
+
+A Cleaner who is assigned to a specific zone must not receive operational issue notifications for unrelated zones.
+
+## 4.3 Participant
+
+Participants can be students, faculty or other campus members.
+
+Participant access should remain simple.
+
+Participant portal:
+
+- Report a cleanliness issue.
+- Report overflowing bins.
+- Report damaged bins.
+- Report missing bins.
+- Report litter.
+- Report cleanliness problems.
+- Select campus zone and location.
+- Select a specific bin if applicable.
+- Submit a short description.
+- Track their own submitted reports where identity is available.
+- View public campus cleanliness information.
+- View announcements.
+- View waste segregation guidelines.
+- View the campus location guide/map if existing mapping functionality is retained.
+
+Participants cannot:
+
+- Assign tasks.
+- Modify cleaner records.
+- View private cleaner attendance.
+- View private operational reports.
+- Access the Admin portal.
+- Access other participants' private submissions.
+- Modify system settings.
+- Modify verified operational records.
+
+Do not retain the previous reward, point, competition or leaderboard logic as a core system feature.
+
+The application is now an operational cleaning management system.
+
+---
+
+# 5. CAMPUS LOCATION STRUCTURE
+
+Create a structured, database-driven campus location system.
+
+The initial proposed campus layout consists of five zones.
+
+These are proposed operational configurations and must remain editable by Admin.
+
+Do not assume that every location or bin configuration has been officially surveyed. Provide editable location records.
+
+## Zone A — Academic Building
+
+Zone code: AB
+
+Building: Academic Building
+
+Structure:
+
+- Ground Floor.
+- 1st Floor.
+- 2nd Floor.
+- 3rd Floor.
+- 4th Floor.
+- 5th Floor.
+
+Total: 6 floors.
+
+Each floor has 4 dustbins.
+
+Total: 24 dustbins.
+
+Initial cleaner assignment proposal:
+
+| Cleaner Assignment | Floors |
+|---|---|
+| Cleaner A | Ground Floor + 1st Floor |
+| Cleaner B | 2nd Floor + 3rd Floor |
+| Cleaner C | 4th Floor + 5th Floor |
+
+Each cleaner is responsible for 8 dustbins.
+
+Admin must be able to change assignments without modifying the underlying dustbin records.
+
+Floor identifiers:
+
+- GF = Ground Floor.
+- F1 = 1st Floor.
+- F2 = 2nd Floor.
+- F3 = 3rd Floor.
+- F4 = 4th Floor.
+- F5 = 5th Floor.
+
+Create 4 dustbin records per floor.
+
+Suggested codes:
+
+Ground Floor:
+
+- AB-GF-B01
+- AB-GF-B02
+- AB-GF-B03
+- AB-GF-B04
+
+1st Floor:
+
+- AB-F1-B01
+- AB-F1-B02
+- AB-F1-B03
+- AB-F1-B04
+
+2nd Floor:
+
+- AB-F2-B01
+- AB-F2-B02
+- AB-F2-B03
+- AB-F2-B04
+
+3rd Floor:
+
+- AB-F3-B01
+- AB-F3-B02
+- AB-F3-B03
+- AB-F3-B04
+
+4th Floor:
+
+- AB-F4-B01
+- AB-F4-B02
+- AB-F4-B03
+- AB-F4-B04
+
+5th Floor:
+
+- AB-F5-B01
+- AB-F5-B02
+- AB-F5-B03
+- AB-F5-B04
+
+Each bin must have a separate location description.
+
+Do not assume that the bin codes automatically identify exact physical locations.
+
+Admin can edit descriptions such as:
+
+- Near classroom entrance.
+- Corridor.
+- Staircase landing.
+- Near laboratory.
+- Near washroom.
+- Building lobby.
+
+These descriptions must be configurable.
+
+## Zone B — Admission Building
+
+Zone code: ADM
+
+Initial configuration:
+
+- 1 cleaner.
+- 4 dustbins.
+
+Bin identifiers:
+
+- ADM-B01
+- ADM-B02
+- ADM-B03
+- ADM-B04
+
+Possible tasks:
+
+- Daily cleaning.
+- Bin emptying.
+- Floor cleaning.
+- Litter pickup.
+- Area inspection.
+- Outdoor maintenance if assigned.
+
+## Zone C — Canteen Area
+
+Zone code: CAN
+
+Initial configuration:
+
+- 1 cleaner.
+- 4 dustbins.
+
+Bin identifiers:
+
+- CAN-B01
+- CAN-B02
+- CAN-B03
+- CAN-B04
+
+Possible tasks:
+
+- Daily bin emptying.
+- Food waste collection.
+- Spill cleaning.
+- Canteen area cleanliness.
+- Litter pickup.
+- Waste segregation.
+
+## Zone D — Lawn and Green Area
+
+Zone code: LAW
+
+Location:
+
+Green area and lawn between the Academic Building and Additional Building, including the gate-to-lawn area as defined by the campus administrator.
+
+Initial configuration:
+
+- 1 cleaner.
+- 4 dustbins.
+
+Bin identifiers:
+
+- LAW-B01
+- LAW-B02
+- LAW-B03
+- LAW-B04
+
+Possible tasks:
+
+- Lawn litter collection.
+- Leaf collection.
+- Garden maintenance.
+- Tree trimming when authorized.
+- Walkway debris cleaning.
+- Outdoor bin cleaning.
+- Routine outdoor cleanliness.
+
+## Zone E — Jikrul Haque Hall ICT Area
+
+Zone code: JH-ICT
+
+Location:
+
+ICT department classroom area of Jikrul Haque Hall.
+
+Initial configuration:
+
+- 1 cleaner.
+- 4 dustbins.
+
+Bin identifiers:
+
+- JH-ICT-B01
+- JH-ICT-B02
+- JH-ICT-B03
+- JH-ICT-B04
+
+Possible tasks:
+
+- Classroom cleaning.
+- Corridor cleaning.
+- Bin emptying.
+- Litter pickup.
+- Routine area cleanliness.
+
+## Proposed total initial layout
+
+| Zone | Bins | Cleaner Assignment |
+|---|---:|---:|
+| Academic Building | 24 | 3 |
+| Admission Building | 4 | 1 |
+| Canteen | 4 | 1 |
+| Lawn | 4 | 1 |
+| Jikrul Haque Hall ICT Area | 4 | 1 |
+| Total | 40 | 7 |
+
+This is an initial configuration.
+
+Admin must be able to add, edit, deactivate or reassign zones, floors, bins and cleaners.
+
+Do not hardcode these configurations in the UI.
+
+They must be represented by database records.
+
+---
+
+# 6. LOCATION AND BIN DATABASE STRUCTURE
+
+Create a logical database model and implement it in Firestore.
+
+Use the existing database conventions where appropriate.
+
+Suggested collection structure:
+
+- buildings
+- floors
+- zones
+- areas
+- dustbins
+- wasteCategories
+- binCompartments
+
+Use unique internal document IDs.
+
+Store readable identifiers separately.
+
+For example:
+
+dustbins/{internalDocumentId}
+
+Fields:
+
+- binCode
+- zoneId
+- buildingId
+- floorId
+- areaId
+- locationDescription
+- status
+- active
+- createdAt
+- updatedAt
+- createdBy
+- updatedBy
+
+Possible bin statuses:
+
+- Active.
+- Damaged.
+- Missing.
+- Under Maintenance.
+- Inactive.
+
+A bin must be associated with a specific area and zone whenever applicable.
+
+Do not rely exclusively on readable bin codes as document IDs.
+
+## Bin compartments
+
+Do not assume all physical bins contain three compartments.
+
+Support both:
+
+1. Single-bin physical containers.
+2. Multiple-compartment containers.
+
+If compartments exist, associate them with appropriate waste categories.
+
+If a bin has no compartment structure, the waste segregation record may be recorded during collection-point handling.
+
+The UI must reflect the actual recorded physical configuration rather than falsely claiming that all campus bins support three-category segregation.
+
+---
+
+# 7. WASTE CATEGORIES
+
+Implement three standard waste categories.
+
+## Organic / Compostable
+
+Examples:
+
+- Food scraps.
+- Fruit and vegetable waste.
+- Biodegradable organic waste.
+- Leaves.
+- Suitable garden waste.
+
+## Recyclable
+
+Examples:
+
+- Clean paper.
+- Cardboard.
+- Suitable plastic bottles.
+- Metal cans.
+- Other locally accepted recyclable materials.
+
+Do not claim every plastic, paper or material is recyclable.
+
+Acceptance depends on the actual local collection and recycling route.
+
+## Non-Recyclable
+
+Examples:
+
+- Contaminated wrappers.
+- Mixed waste.
+- Materials not accepted by the local recycling route.
+- Contaminated materials unsuitable for recycling.
+
+Create a waste category collection.
+
+Each waste collection record should identify the category and quantity or estimated amount when applicable.
+
+---
+
+# 8. CLEANING SCHEDULES
+
+The system must implement three main daily cleaning rounds.
+
+Schedules must be configurable by Admin.
+
+The initial default schedule:
+
+## Morning Round — 7:00 AM
+
+Purpose:
+
+Prepare the campus for the academic day, which typically starts around 8:00 AM.
+
+The morning round must include:
+
+- Empty assigned dustbins.
+- Clean assigned dustbins where needed.
+- Inspect assigned bins.
+- Sweep assigned floors and areas.
+- Pick up visible litter.
+- Clean designated corridors and assigned spaces.
+- Collect waste.
+- Transfer collected waste to the designated collection point.
+- Report damaged bins.
+- Report maintenance problems.
+- Complete assigned outdoor tasks where applicable.
+- Complete assigned lawn/garden tasks if scheduled.
+
+<text>This is the only default routine round that includes scheduled floor sweeping.</text>
+
+## Midday Round — 12:00 PM
+
+Purpose:
+
+After the break period ends around 11:30 AM.
+
+Tasks:
+
+- Empty assigned dustbins.
+- Clean bins when necessary.
+- Inspect bins for overflow.
+- Spot-clean areas where needed.
+- Collect waste.
+- Transfer waste to the designated collection point.
+- Report damaged or missing bins.
+- Complete the assigned round checklist.
+
+Do NOT automatically include routine floor sweeping.
+
+## Afternoon Round — 4:00 PM
+
+Purpose:
+
+End-of-day cleaning and campus cleanliness preparation.
+
+Tasks:
+
+- Empty assigned dustbins.
+- Clean bins when necessary.
+- Collect remaining waste.
+- Check assigned areas.
+- Inspect assigned bins.
+- Transfer waste to the designated collection point.
+- Submit completion status.
+- Report issues.
+- Complete the assigned round checklist.
+
+Do NOT automatically include routine floor sweeping.
+
+## Schedule management
+
+Admin can:
+
+- Edit round times.
+- Enable or disable rounds.
+- Configure task descriptions.
+- Configure applicable zones.
+- Configure days of operation.
+- Configure start and end dates if needed.
+- Assign tasks to cleaners.
+- Create additional cleaning schedules.
+- Change task frequencies.
+- Add one-time tasks.
+
+Do not create a complex scheduling engine that requires server-side background functions.
+
+The application must show the schedule and task instances using real database records.
+
+If automatic daily generation requires a server-side service that is unavailable on Spark, use a safe client-side schedule generation workflow with an explicit Admin action such as Generate Today's Tasks.
+
+Do not claim tasks were automatically generated in the background when they were not.
+
+Task generation must be idempotent.
+
+Running Generate Today's Tasks multiple times must not create duplicate tasks for the same schedule, cleaner, date and round.
+
+---
+
+# 9. TASK MANAGEMENT
+
+Implement real database-backed cleaning tasks.
+
+Task categories:
+
+- Morning Cleaning.
+- Midday Cleaning.
+- Afternoon Cleaning.
+- Bin Cleaning.
+- Floor Sweeping.
+- Litter Collection.
+- Waste Transfer.
+- Maintenance.
+- Garden Maintenance.
+- Lawn Maintenance.
+- Tree Trimming.
+- Inspection.
+- Other.
+
+Each task should contain:
+
+- Task ID.
+- Task title.
+- Task description.
+- Task category.
+- Zone ID.
+- Area ID.
+- Floor ID if applicable.
+- Bin ID if applicable.
+- Assigned cleaner ID.
+- Schedule ID if applicable.
+- Task date.
+- Start time.
+- Due time.
+- Priority.
+- Status.
+- Completion notes.
+- Created by.
+- Completed by.
+- Created timestamp.
+- Updated timestamp.
+- Started timestamp.
+- Completed timestamp.
+- Verified by if applicable.
+- Verification timestamp if applicable.
+- Verification status where applicable.
+
+Task statuses:
+
+- Scheduled.
+- Assigned.
+- In Progress.
+- Completed.
+- Verified.
+- Rejected for Correction.
+- Cancelled.
+
+Task workflow:
+
+Scheduled → Assigned → In Progress → Completed → Verified when verification is required.
+
+Normal daily cleaning tasks may be completed without mandatory Admin verification if the configuration permits.
+
+Maintenance tasks and critical operational tasks may require verification.
+
+Admin can:
+
+- Create tasks.
+- Assign tasks.
+- Reassign tasks.
+- Set deadlines.
+- Set priority.
+- View task progress.
+- View overdue tasks.
+- Verify completed tasks.
+- Reject completion and request correction.
+- Cancel tasks with a recorded reason.
+- View task history.
+
+Cleaner can:
+
+- View assigned tasks.
+- Start tasks.
+- Complete tasks.
+- Add completion notes.
+- Submit completion.
+
+Cleaner must not delete or modify tasks assigned to others.
+
+Tasks must remain in historical records after completion.
+
+---
+
+# 10. DAILY TASK GENERATION
+
+Create a safe daily task generation system.
+
+Admin should be able to select:
+
+- Date.
+- Cleaning schedules.
+- Zones.
+- Cleaners.
+
+Then generate the scheduled tasks.
+
+The generator should:
+
+1. Load active cleaning schedules.
+2. Identify applicable zones and cleaners.
+3. Generate tasks based on schedule configuration.
+4. Respect cleaner assignments.
+5. Respect date and schedule rules.
+6. Avoid duplicate task generation.
+7. Preserve existing task history.
+8. Clearly show the number of tasks generated.
+9. Show skipped duplicate tasks.
+10. Allow Admin to inspect generated tasks.
+
+For the initial configuration:
+
+- 7:00 AM Morning Round.
+- 12:00 PM Midday Round.
+- 4:00 PM Afternoon Round.
+
+Academic Building floor assignments should be generated based on the actual cleaner-to-floor assignment records.
+
+Do not create one task per dustbin if the cleaner is supposed to complete a round-level task.
+
+However, bin-level checklists should be available inside the round task where appropriate.
+
+For the Academic Building:
+
+- Cleaner A should see Ground Floor and 1st Floor.
+- Cleaner B should see 2nd Floor and 3rd Floor.
+- Cleaner C should see 4th Floor and 5th Floor.
+
+This assignment must be data-driven.
+
+---
+
+# 11. CLEANER ASSIGNMENT MANAGEMENT
+
+Implement a dedicated Admin module for cleaner assignments.
+
+Admin can:
+
+- View all cleaners.
+- View active and inactive cleaners.
+- View assigned zones.
+- View assigned floors.
+- View assigned areas.
+- View workload.
+- Assign cleaners to zones.
+- Assign cleaners to floors.
+- Assign cleaners to areas.
+- Reassign responsibility.
+- Temporarily assign additional duties.
+- Remove an assignment without deleting historical tasks.
+- View the cleaner's task history.
+
+Use assignment records instead of hardcoding cleaner responsibilities.
+
+Suggested collection:
+
+cleanerAssignments
+
+Fields:
+
+- cleanerUid
+- zoneId
+- buildingId
+- floorIds
+- areaIds
+- assignmentType
+- active
+- startDate
+- endDate
+- createdBy
+- createdAt
+- updatedAt
+
+Assignment types may include:
+
+- Primary Zone.
+- Floor Assignment.
+- Temporary Duty.
+- Collection Verification Duty.
+
+Avoid overlapping conflicting active assignments unless explicitly permitted.
+
+Admin should see a clear workload view.
+
+---
+
+# 12. CLEANER ATTENDANCE SYSTEM
+
+Implement a real attendance management system.
+
+No biometric attendance.
+
+No GPS tracking.
+
+No location-based authentication.
+
+Attendance must be controlled through an Admin-configured attendance window.
+
+## Admin attendance window
+
+Admin can:
+
+- Create an attendance window.
+- Select a date.
+- Select a shift.
+- Configure opening time.
+- Configure closing time.
+- Configure late threshold.
+- Select assigned cleaners or applicable zones.
+- Open or close attendance submission.
+- View submissions.
+- View absent cleaners after the window closes.
+- Correct attendance records with an audit log.
+
+Example configuration:
+
+Morning attendance window:
+
+- Opening: 6:45 AM.
+- Closing: 7:15 AM.
+- Late threshold: 7:00 AM.
+
+This is an illustrative default and must remain configurable.
+
+## Cleaner attendance
+
+Cleaner must see:
+
+- Today's attendance status.
+- Active attendance window.
+- Submission deadline.
+- Attendance submission button.
+- Previous attendance records.
+
+Cleaner can submit attendance only during the active attendance window.
+
+If no attendance window is active, the system must not falsely accept an attendance submission.
+
+## Attendance statuses
+
+- Pending.
+- Present.
+- Late.
+- Absent.
+- Excused if explicitly supported by Admin workflow.
+
+Rules:
+
+- Before the attendance window closes, missing attendance is Pending.
+- When attendance is submitted within the configured window and before the late threshold, mark Present.
+- When attendance is submitted after the configured late threshold but within the allowed window, mark Late.
+- After the window closes, if no attendance record exists, Admin may mark the cleaner Absent or the system may display Absent only if the configured workflow explicitly supports a reliable status calculation.
+- Do not prematurely mark absent while the window remains open.
+- Admin correction must include a reason and an audit record.
+
+Store:
+
+- Cleaner UID.
+- Attendance window ID.
+- Date.
+- Shift.
+- Submitted timestamp.
+- Attendance status.
+- Correction history.
+- Corrected by.
+- Correction reason.
+
+Prevent duplicate submissions for the same cleaner and attendance window.
+
+Do not silently overwrite attendance history.
+
+---
+
+# 13. CAMPUS ISSUE REPORTING
+
+Implement a real participant reporting system.
+
+Report types:
+
+- Overflowing Bin.
+- Litter.
+- Damaged Bin.
+- Missing Bin.
+- Cleanliness Issue.
+- Spill.
+- Garden/Lawn Issue.
+- Other.
+
+Reporting form:
+
+- Zone.
+- Building or area.
+- Floor if applicable.
+- Dustbin selection if applicable.
+- Issue type.
+- Short description.
+- Reporter name if available.
+- Reporter UID if authenticated.
+- Submission timestamp.
+
+Photo upload is not required.
+
+## Report workflow
+
+Open → Assigned/Notified → In Progress → Resolved → Verified/Closed when applicable.
+
+A report may also be reopened by Admin.
+
+Reports must never disappear from history merely because they were resolved.
+
+## Routing
+
+When a report is submitted:
+
+1. Store the report in Firestore.
+2. Identify the responsible cleaner based on the relevant zone, floor or area assignment.
+3. Notify the Admin operational dashboard.
+4. Notify the assigned cleaner through the application's database-backed notice system.
+5. Do not notify unrelated cleaners.
+6. If multiple cleaners share responsibility, route to the applicable assignment.
+7. If the area has no assigned cleaner, flag the report for Admin.
+8. If the report is assigned to Admin only, display the appropriate status.
+
+For Academic Building:
+
+- A Ground Floor or 1st Floor issue should be routed to the assigned Cleaner A.
+- A 2nd Floor or 3rd Floor issue should be routed to Cleaner B.
+- A 4th Floor or 5th Floor issue should be routed to Cleaner C.
+
+This routing must use actual assignment data, not hardcoded UI logic.
+
+## Notification limitations
+
+Use a database-backed notification collection and the application's notification UI.
+
+Do not claim that push notifications, email, SMS or background delivery are implemented.
+
+Notifications should be delivered through the app's operational notification views when the relevant user loads or refreshes the application and when the application observes live updates.
+
+Use Firestore realtime listeners where appropriate and safe.
+
+Avoid unnecessary listener duplication.
+
+## Cleaner report workflow
+
+Assigned cleaner can:
+
+- Open the report.
+- View the location.
+- View the issue description.
+- Mark it In Progress.
+- Add resolution notes.
+- Mark it Resolved.
+- Submit resolution timestamp.
+
+Admin can:
+
+- View the report.
+- Assign/reassign it.
+- Verify resolution.
+- Close it.
+- Reopen it.
+- Add administrative notes.
+- Mark priority.
+- Set due time.
+- Track overdue reports.
+
+Reports must not be deleted by Cleaners.
+
+Admin deletion, if implemented, must be protected and should not be the normal workflow.
+
+---
+
+# 14. COLLECTION POINT AND WASTE TRANSFER MANAGEMENT
+
+Implement a practical collection point management module.
+
+The system must record two operational stages.
+
+## Stage 1 — Zone to Collection Point
+
+Cleaner collects waste from their assigned zone and transfers it to the designated collection point.
+
+Record:
+
+- Collection record ID.
+- Cleaner UID.
+- Zone.
+- Date.
+- Round.
+- Collection time.
+- Waste category.
+- Quantity or estimated amount if available.
+- Unit.
+- Notes.
+- Destination collection point.
+- Submission status.
+- Verification status.
+- Submitted by.
+- Submitted timestamp.
+
+Quantity may be:
+
+- Kilograms if a real scale is available.
+- Bags.
+- Containers.
+- Estimated volume.
+
+Do not fabricate weight values.
+
+If no actual scale exists, use a clearly identified estimate or quantity count.
+
+## Stage 2 — Collection Point to Disposal/Transfer
+
+A designated duty holder or Admin can record:
+
+- Waste transfer date.
+- Waste category.
+- Quantity.
+- Destination.
+- Transfer notes.
+- Responsible person.
+- Verified timestamp.
+
+This is a simple collection-point transfer record.
+
+Do not build a complex external disposal integration.
+
+## Collection checklist
+
+Cleaner's checklist may include:
+
+- Assigned bins checked.
+- Waste collected.
+- Category recorded.
+- Waste transferred to collection point.
+- Collection point entry submitted.
+- Notes.
+
+Admin can:
+
+- View all collection records.
+- Filter by zone.
+- Filter by cleaner.
+- Filter by date.
+- Filter by category.
+- View pending verification.
+- Verify deposits.
+- Record collection-point transfer.
+- View collection history.
+- View totals based on actual database data.
+
+A designated Collection Verification Duty can be assigned to an existing Cleaner or Admin.
+
+This duty must not automatically grant unrelated Admin permissions.
+
+If a Cleaner is assigned a verification duty, clearly distinguish their verification assignment from their primary cleaning assignment.
+
+Keep historical collection records.
+
+---
+
+# 15. MAINTENANCE MANAGEMENT
+
+Implement a separate maintenance module.
+
+Maintenance tasks are not identical to daily cleaning rounds.
+
+Task types:
+
+- Tree Trimming.
+- Lawn Maintenance.
+- Garden Maintenance.
+- Leaf Collection.
+- Outdoor Litter Collection.
+- Walkway Cleaning.
+- Bin Repair.
+- Bin Replacement.
+- Missing Bin Investigation.
+- Drain/Water Issue Reporting where appropriate.
+- General Campus Maintenance.
+- Other.
+
+Admin can:
+
+- Create a maintenance task.
+- Select a zone.
+- Select an area.
+- Select a bin if applicable.
+- Assign a Cleaner.
+- Set a due date.
+- Set priority.
+- Add instructions.
+- Track progress.
+- Verify completion if needed.
+
+Cleaner can:
+
+- View assigned maintenance tasks.
+- Start the task.
+- Add notes.
+- Mark completed.
+
+Tree trimming must be scheduled and authorized by Admin.
+
+Do not instruct cleaners to undertake dangerous tree work, electrical work or hazardous activities without appropriate authorization and trained personnel.
+
+For dangerous or specialized tasks, use a report/task status such as:
+
+Requires Authorized Maintenance Personnel.
+
+The system is for task management, not safety certification.
+
+---
+
+# 16. NOTIFICATION SYSTEM
+
+Create a database-backed notification system.
+
+Suggested collection:
+
+notifications
+
+Fields:
+
+- notificationId.
+- recipientUid.
+- recipientRole if relevant.
+- zoneId if relevant.
+- relatedReportId.
+- relatedTaskId.
+- notificationType.
+- title.
+- message.
+- readStatus.
+- createdAt.
+- createdBy.
+- relatedRecordType.
+- relatedRecordId.
+
+Notifications should include:
+
+- New assigned cleaning task.
+- New assigned maintenance task.
+- New zone issue report.
+- Report reassignment.
+- Report resolution.
+- Task deadline.
+- Attendance window opening.
+- Attendance window closing.
+- Collection verification.
+- Administrative notice.
+
+Notifications must be associated with their intended recipient.
+
+Cleaner notification queries must not expose unrelated cleaners' notifications.
+
+Admin can view operational notifications.
+
+Do not create notifications that are duplicated every time a component renders.
+
+Use idempotent notification generation.
+
+Do not require Cloud Functions.
+
+---
+
+# 17. ADMIN DASHBOARD
+
+Redesign the existing Admin portal.
+
+Use a modern, professional, clean operational dashboard.
+
+Do not create decorative dashboards full of fake charts.
+
+All statistics must come from actual Firestore data.
+
+## Main dashboard statistics
+
+- Total Active Zones.
+- Total Active Dustbins.
+- Total Active Cleaners.
+- Tasks Today.
+- Tasks Completed Today.
+- Tasks Pending.
+- Tasks Overdue.
+- Cleaning Completion Percentage.
+- Unresolved Issues.
+- Overdue Issues.
+- Reports Today.
+- Waste Collection Today.
+- Pending Collection Verification.
+- Today's Attendance Summary.
+
+## Dashboard sections
+
+### Today's Cleaning Operations
+
+Show:
+
+- Morning round status.
+- Midday round status.
+- Afternoon round status.
+- Total assigned tasks.
+- Completed tasks.
+- Pending tasks.
+- Overdue tasks.
+
+### Zone Status
+
+Show each zone:
+
+- Zone name.
+- Cleaner assignment.
+- Assigned tasks.
+- Completed tasks.
+- Pending tasks.
+- Overdue tasks.
+- Open issues.
+
+### Academic Building Floor Status
+
+Show:
+
+- Ground Floor.
+- 1st Floor.
+- 2nd Floor.
+- 3rd Floor.
+- 4th Floor.
+- 5th Floor.
+
+For each floor:
+
+- Assigned cleaner.
+- Task progress.
+- Bin count.
+- Open reports.
+- Cleaning status.
+
+### Cleaner Overview
+
+Show:
+
+- Cleaner name.
+- Assigned zone/floors.
+- Attendance today.
+- Tasks assigned.
+- Completed tasks.
+- Pending tasks.
+- Overdue tasks.
+- Assigned issues.
+
+### Issue Monitoring
+
+Show:
+
+- Open reports.
+- In-progress reports.
+- Resolved reports.
+- Overdue reports.
+- Priority issues.
+- Unassigned reports.
+
+### Waste Collection
+
+Show:
+
+- Collection records today.
+- Category totals.
+- Zone-wise collection.
+- Pending verification.
+- Collection-point transfer records.
+
+### Attendance
+
+Show:
+
+- Present.
+- Late.
+- Pending.
+- Absent after the window closes.
+- Attendance percentage only when sufficient real data exists.
+
+### Activity
+
+Show a real operational activity feed using actual database records.
+
+Do not create fabricated events.
+
+---
+
+# 18. ADMIN MANAGEMENT MODULES
+
+Implement the following modules as functional database-connected pages.
+
+## A. Zone Management
+
+Admin can:
+
+- Create zones.
+- Edit zones.
+- Deactivate zones.
+- View assigned cleaners.
+- View bins.
+- View tasks.
+- View reports.
+
+## B. Building Management
+
+Admin can:
+
+- Create buildings.
+- Edit buildings.
+- View floors.
+- View zones.
+- View areas.
+
+## C. Floor Management
+
+Admin can:
+
+- Create floors.
+- Edit floors.
+- Associate floors with buildings.
+- View cleaner assignments.
+- View floor bins.
+- View floor tasks.
+
+## D. Area Management
+
+Admin can:
+
+- Create areas.
+- Edit area descriptions.
+- Associate areas with zones.
+- Associate areas with floors.
+- Assign cleaners.
+
+## E. Dustbin Management
+
+Admin can:
+
+- Create dustbins.
+- Edit dustbins.
+- Assign location.
+- Assign zone.
+- Assign floor.
+- Assign area.
+- Mark damaged.
+- Mark missing.
+- Mark under maintenance.
+- Deactivate.
+- View associated reports.
+- View history.
+
+## F. Cleaner Management
+
+Admin can:
+
+- View cleaners.
+- View cleaner profiles.
+- Manage assignments.
+- Manage cleaner status.
+- View attendance.
+- View task history.
+- View issue history.
+
+Do not expose authentication passwords.
+
+## G. Schedule Management
+
+Admin can:
+
+- Create schedules.
+- Edit schedules.
+- Enable/disable schedules.
+- Assign zones.
+- Assign cleaners.
+- Configure round times.
+- Configure tasks.
+- Generate tasks.
+
+## H. Task Management
+
+Admin can:
+
+- Create tasks.
+- Edit permitted task details.
+- Assign tasks.
+- Reassign tasks.
+- Cancel tasks with a reason.
+- Verify tasks.
+- View overdue tasks.
+- View history.
+
+## I. Attendance Management
+
+Admin can:
+
+- Create attendance windows.
+- Open windows.
+- Close windows.
+- View submissions.
+- Correct attendance.
+- Record reasons.
+- View attendance history.
+
+## J. Issue Management
+
+Admin can:
+
+- View all issues.
+- Filter by zone.
+- Filter by status.
+- Filter by type.
+- Filter by date.
+- Assign issues.
+- Reassign issues.
+- Verify resolutions.
+- Reopen issues.
+- View report history.
+
+## K. Maintenance Management
+
+Admin can:
+
+- Create maintenance tasks.
+- Assign tasks.
+- Set priority.
+- Set deadline.
+- View progress.
+- Verify completion.
+
+## L. Collection Point Management
+
+Admin can:
+
+- View deposits.
+- Verify collection records.
+- Record transfers.
+- View category totals.
+- View collection history.
+
+## M. Analytics and Reports
+
+Create data-driven reports:
+
+- Daily cleaning progress.
+- Weekly cleaning progress.
+- Monthly cleaning progress when data exists.
+- Cleaner task performance.
+- Zone task performance.
+- Floor task performance.
+- Attendance summary.
+- Issue resolution summary.
+- Overdue report summary.
+- Waste collection summary.
+- Collection point transfer summary.
+
+Provide CSV export if it can be implemented safely in the client.
+
+Exports must use actual queried database data.
+
+## N. Audit Logs
+
+Create audit records for critical actions.
+
+Audit log examples:
+
+- Cleaner assignment changes.
+- Zone changes.
+- Bin status changes.
+- Schedule changes.
+- Task reassignment.
+- Task cancellation.
+- Attendance corrections.
+- Issue reassignment.
+- Report reopening.
+- Collection verification.
+- User role changes.
+- Important system configuration changes.
+
+Audit logs must include:
+
+- Actor UID.
+- Action.
+- Record type.
+- Record ID.
+- Timestamp.
+- Reason where applicable.
+- Relevant before/after values where practical.
+
+Do not allow Cleaner or Participant to alter audit logs.
+
+Audit logs should not be routinely deletable.
+
+---
+
+# 19. DATABASE ARCHITECTURE
+
+Use Cloud Firestore as the existing database.
+
+Do not migrate to another database unless explicitly instructed.
+
+Inspect the existing structure and adapt it safely.
+
+Suggested logical collections:
+
+- users
+- userRoles
+- buildings
+- floors
+- zones
+- areas
+- dustbins
+- wasteCategories
+- binCompartments
+- cleanerAssignments
+- cleaningSchedules
+- cleaningTasks
+- taskItems where appropriate
+- attendanceWindows
+- attendanceRecords
+- issueReports
+- wasteCollectionRecords
+- collectionPointTransfers
+- maintenanceTasks
+- notifications
+- announcements if retained
+- auditLogs
+- systemSettings
+
+You may consolidate collections where appropriate.
+
+Do not create unnecessary collections merely because they appear in this specification.
+
+Choose a practical Firestore architecture.
+
+## Database principles
+
+1. Use unique document IDs.
+2. Use timestamps.
+3. Use references or stable IDs consistently.
+4. Avoid unnecessary duplication.
+5. Denormalize only when useful for Firestore queries.
+6. Keep historical records.
+7. Avoid unsafe cascading deletions.
+8. Use status fields and active flags.
+9. Use idempotent workflows.
+10. Implement pagination for large records.
+11. Implement appropriate indexes.
+12. Handle Firestore query limitations.
+13. Avoid excessive document reads.
+14. Avoid duplicate realtime listeners.
+15. Handle loading, empty and error states.
+16. Avoid fabricated records.
+17. Use serverTimestamp where appropriate.
+18. Use transaction or batch operations when appropriate and supported.
+19. Respect Firestore transaction limits.
+20. Use reliable conflict handling for concurrent updates.
+
+## Record lifecycle
+
+Operational records should generally be archived or deactivated rather than deleted.
+
+Examples:
+
+- Completed tasks remain in history.
+- Resolved reports remain in history.
+- Attendance records remain in history.
+- Collection records remain in history.
+- Assignments may become inactive.
+- Zones may become inactive.
+- Dustbins may become inactive.
+- Users may be disabled rather than deleted.
+
+Avoid cascading deletion of historical records.
+
+---
+
+# 20. AUTHENTICATION AND ROLE SECURITY
+
+Inspect the existing authentication system before modifying it.
+
+Preserve working login and authentication features.
+
+Implement secure role-based access control.
+
+Roles:
+
+- Admin.
+- Cleaner.
+- Participant.
+
+Authentication and role assignment must not be controlled solely by client-side UI state.
+
+The Firestore Security Rules must enforce permissions.
+
+## Role assignment
+
+- A user must not be able to promote themselves to Admin.
+- A Cleaner must not be able to promote themselves to Admin.
+- A Participant must not be able to change their own role.
+- Role changes must be controlled by an authorized Admin.
+- Existing Admin access must not be accidentally removed.
+- Initial Admin account must remain functional.
+- Cleaner access must be restricted to the appropriate assigned data.
+- Participant access must be restricted to their own reports and public data.
+
+If the current application already has a secure Admin initialization mechanism, preserve it.
+
+Do not make the first arbitrary user who signs up an Admin.
+
+Do not hardcode an insecure Admin password.
+
+## Cleaner onboarding
+
+If Cleaner registration is supported:
+
+- Cleaner registration must not automatically grant operational access if Admin approval is required by the existing architecture.
+- Pending applicants must not be able to access the operational Cleaner portal.
+- Admin approval must be required where applicable.
+- Cleaner role assignment must be securely controlled.
+- The onboarding process must not allow self-promotion.
+- Existing approved Cleaner accounts must be preserved.
+
+## Participant onboarding
+
+Participant onboarding should be simple.
+
+Do not force unnecessary registration for public awareness pages.
+
+If report tracking requires authentication, provide a clear login/account flow.
+
+If anonymous reporting is retained, ensure the security rules allow only the minimum necessary report submission and do not allow anonymous users to read private operational data.
+
+Anonymous reporting must not expose cleaner personal data.
+
+---
+
+# 21. FIRESTORE SECURITY RULES
+
+Rewrite or update the existing Firestore Security Rules carefully.
+
+The rules must implement real authorization.
+
+Never rely only on React route protection.
+
+Security Rules must protect:
+
+- users.
+- userRoles.
+- zones.
+- buildings.
+- floors.
+- areas.
+- dustbins.
+- cleanerAssignments.
+- cleaningSchedules.
+- cleaningTasks.
+- attendanceWindows.
+- attendanceRecords.
+- issueReports.
+- wasteCollectionRecords.
+- collectionPointTransfers.
+- maintenanceTasks.
+- notifications.
+- auditLogs.
+- systemSettings.
+
+## Required authorization principles
+
+### Admin
+
+Admin can access operational management records.
+
+Admin actions must be restricted to authenticated, authorized Admin users.
+
+### Cleaner
+
+Cleaner can:
+
+- Read their own profile.
+- Read their own assignment records.
+- Read tasks assigned to them.
+- Update permitted task fields.
+- Read issues assigned to them or their zones.
+- Update permitted issue status fields.
+- Submit attendance during a valid workflow.
+- Read their own attendance.
+- Submit collection records for assigned zones.
+- Read notifications addressed to them.
+- Read necessary zone and location information.
+
+Cleaner cannot:
+
+- Modify role documents.
+- Modify Admin accounts.
+- Modify unrelated cleaner records.
+- Modify unrelated assignments.
+- Delete operational history.
+- Modify attendance windows.
+- Modify attendance records belonging to others.
+- Change task ownership without permission.
+- Modify system settings.
+- Access all notifications.
+- Modify audit logs.
+
+### Participant
+
+Participant can:
+
+- Read public zone and location information.
+- Read public announcements.
+- Create issue reports according to the configured reporting policy.
+- Read their own issue reports if authenticated.
+
+Participant cannot:
+
+- Read private task data.
+- Read private cleaner data.
+- Read attendance.
+- Read audit logs.
+- Read private collection records.
+- Modify other participants' reports.
+- Modify Admin settings.
+- Modify user roles.
+
+### Anonymous users
+
+If anonymous reporting is supported:
+
+- Allow only the minimum necessary creation operation.
+- Restrict permitted fields.
+- Validate required fields.
+- Validate data types.
+- Validate field lengths.
+- Restrict status values.
+- Restrict reporter-controlled assignment fields.
+- Do not allow anonymous reads of private operational records.
+- Do not allow anonymous users to create Admin or Cleaner records.
+- Do not allow anonymous users to create arbitrary notifications.
+- Do not allow anonymous users to modify reports after submission unless an explicitly safe mechanism is implemented.
+
+## Rule implementation
+
+Use helper functions where appropriate.
+
+Validate:
+
+- Authentication.
+- Role.
+- Ownership.
+- Assigned cleaner.
+- Assigned zone.
+- Permitted fields.
+- Field types.
+- Allowed status transitions.
+- Record ownership.
+- Immutable fields.
+
+Do not use broad wildcard rules that grant read/write access to the entire database.
+
+Do not write:
+
+allow read, write: if true;
+
+Do not grant access to the whole database for convenience.
+
+Do not claim Security Rules are deployed unless deployment actually succeeds.
+
+If Security Rules are changed in source code but deployment cannot be performed, explicitly report this limitation.
+
+---
+
+# 22. FIRESTORE INDEXES
+
+Inspect existing Firestore indexes.
+
+Add or update composite indexes only where required by actual queries.
+
+Examples may include:
+
+- Tasks by cleaner, status and date.
+- Tasks by zone, status and date.
+- Issues by zone and status.
+- Issues by assigned cleaner and status.
+- Attendance by window and cleaner.
+- Collection records by zone and date.
+- Notifications by recipient and timestamp.
+- Maintenance tasks by assigned cleaner and status.
+
+Avoid creating unnecessary indexes.
+
+If index deployment cannot be performed, provide the required index definitions and explain what must be deployed.
+
+Do not falsely claim the application has been verified against indexes that are not deployed.
+
+---
+
+# 23. REALTIME DATABASE INTEGRATION
+
+The application must use Firestore as the operational source of truth.
+
+Implement appropriate live updates for:
+
+- Admin dashboard.
+- Cleaner task lists.
+- Cleaner notices.
+- Issue reports.
+- Task status.
+- Attendance submission.
+- Attendance dashboard.
+- Collection records.
+- Zone status.
+
+Use realtime listeners only where useful.
+
+For other pages, use efficient fetch and refresh patterns.
+
+Do not use hardcoded values for operational statistics.
+
+When a Cleaner marks a task complete:
+
+- Update Firestore.
+- Update the Cleaner portal.
+- Update Admin dashboard.
+- Update relevant zone/floor progress.
+- Update history.
+- Update related notification state if implemented.
+
+When a Participant submits an issue:
+
+- Store the issue in Firestore.
+- Update Admin issue monitoring.
+- Route the issue to the assigned Cleaner.
+- Update the assigned Cleaner notice view.
+- Preserve the report record.
+
+When a Cleaner resolves an issue:
+
+- Update the database.
+- Update the Admin dashboard.
+- Preserve resolution notes.
+- Preserve the status history.
+
+When attendance is submitted:
+
+- Update the attendance record.
+- Update the Admin attendance view.
+
+When waste collection is recorded:
+
+- Update collection history.
+- Update Admin collection monitoring.
+
+All updates must be actual database updates, not merely visual changes.
+
+---
+
+# 24. UI AND UX DESIGN
+
+Redesign the existing GreenFest interface.
+
+Do not preserve outdated reward-centric UI.
+
+Use a modern, professional, clean campus operations dashboard.
+
+Design inspiration:
+
+- Modern enterprise dashboard.
+- Campus operations management.
+- Clean and minimal UI.
+- Responsive layout.
+- Accessible contrast.
+- Clear typography.
+- Subtle natural green theme.
+- White/neutral surfaces.
+- Green accent colors.
+- Light and dark theme support if the existing system supports it.
+- Avoid excessive gradients.
+- Avoid clutter.
+- Avoid unnecessary animations.
+- Avoid oversized cards.
+- Avoid meaningless charts.
+- Avoid decorative badges everywhere.
+
+The interface should feel like a real university operational software product.
+
+## Navigation
+
+### Admin
+
+Suggested sidebar:
+
+- Dashboard.
+- Zones & Buildings.
+- Floors & Areas.
+- Dustbins.
+- Cleaners.
+- Assignments.
+- Cleaning Schedules.
+- Tasks.
+- Attendance.
+- Issue Reports.
+- Maintenance.
+- Waste Collection.
+- Collection Point.
+- Analytics.
+- Notifications.
+- Audit Logs.
+- Settings.
+
+### Cleaner
+
+Suggested navigation:
+
+- My Dashboard.
+- My Attendance.
+- My Tasks.
+- My Zones.
+- My Issues.
+- Maintenance.
+- Waste Collection.
+- Notices.
+- History.
+
+### Participant
+
+Suggested navigation:
+
+- Home.
+- Report Issue.
+- Track Reports.
+- Campus Zones.
+- Waste Guide.
+- Announcements.
+
+Use role-specific navigation.
+
+Do not expose Admin navigation to Cleaners or Participants.
+
+Do not expose Cleaner operational actions to Participants.
+
+## Mobile interface
+
+Cleaner portal must be mobile-first.
+
+Cleaners should be able to:
+
+- Open the app from a mobile browser.
+- View their tasks.
+- Submit attendance.
+- Start tasks.
+- Complete tasks.
+- View assigned areas.
+- Report problems.
+- Resolve assigned issues.
+- Submit collection records.
+
+Ensure:
+
+- Large touch targets.
+- Clear buttons.
+- Readable text.
+- Simple navigation.
+- No horizontal overflow.
+- Forms usable on small screens.
+- Loading and error states.
+- Confirmation before critical actions.
+
+---
+
+# 25. CAMPUS MAP AND LOCATION DISPLAY
+
+If the existing campus map is working, preserve and adapt it.
+
+Map should display:
+
+- Zones.
+- Buildings.
+- Academic Building.
+- Admission Building.
+- Canteen.
+- Lawn.
+- Jikrul Haque Hall ICT area.
+
+The map must use real location records when available.
+
+Do not invent exact coordinates for individual bins.
+
+If precise bin coordinates are unavailable:
+
+- Use zone or building location.
+- Use floor and area descriptions.
+- Allow Admin to optionally configure coordinates.
+- Clearly distinguish approximate locations from surveyed coordinates.
+
+The map must not falsely claim precise physical bin locations.
+
+The map should help Participants identify locations and help Admin monitor zones.
+
+Cleaner portal should prioritize assigned locations and task lists rather than a complicated map.
+
+If the existing map cannot be safely adapted in the available environment, retain a structured location list instead of breaking the app.
+
+---
+
+# 26. LANGUAGE SUPPORT
+
+Preserve existing English/Bangla language support if it is already implemented.
+
+If bilingual support exists:
+
+- Preserve both languages.
+- Ensure all redesigned modules support both languages.
+- Do not leave newly implemented operational modules untranslated.
+- Do not mix random Bangla and English UI labels.
+- Use consistent terminology.
+
+If full translation is not practical within the current implementation, complete the English interface first without breaking the existing language switcher.
+
+---
+
+# 27. DATA INITIALIZATION
+
+The application may need an initial campus operational configuration.
+
+Implement safe initialization.
+
+Possible initial records:
+
+- 5 zones.
+- Academic Building.
+- 6 Academic Building floors.
+- 24 Academic Building dustbins.
+- 4 Admission Building dustbins.
+- 4 Canteen dustbins.
+- 4 Lawn dustbins.
+- 4 Jikrul Haque Hall ICT dustbins.
+- 40 proposed dustbin records.
+- 7 proposed cleaner assignment slots.
+- 3 cleaning schedules.
+- 3 waste categories.
+- Initial operational settings.
+
+## Important
+
+Do not automatically overwrite existing records.
+
+Before initialization:
+
+1. Check whether the records already exist.
+2. Check existing zone data.
+3. Check existing buildings.
+4. Check existing bins.
+5. Check existing cleaner assignments.
+6. Check existing schedules.
+7. Check existing categories.
+8. Check existing user accounts.
+9. Avoid duplicates.
+10. Preserve all historical records.
+
+If the initial configuration does not exist, provide a safe Admin-controlled initialization action.
+
+The action must be idempotent.
+
+If some records already exist, initialize only missing records.
+
+Do not create seven fake cleaner accounts.
+
+The system should create assignment slots or configuration records only where appropriate.
+
+Real Cleaner UIDs must be linked to assignments through Admin.
+
+Do not invent employee names, accounts, passwords or attendance.
+
+If seed data is needed for a presentation, use clearly identified internal sample records that do not falsely represent real operational activity.
+
+Do not display the word "Demo" throughout the live operational UI unnecessarily.
+
+Do not mix sample data with real operational analytics.
+
+---
+
+# 28. DESTRUCTIVE ACTION SAFEGUARDS
+
+All destructive operations must be protected.
+
+Examples:
+
+- Delete zone.
+- Delete bin.
+- Delete cleaner assignment.
+- Delete task.
+- Delete report.
+- Delete collection record.
+- Delete schedule.
+- Delete user.
+- Reset data.
+
+Preferred behavior:
+
+- Archive or deactivate instead of delete.
+- Preserve historical references.
+- Prevent deleting records used by historical tasks or reports.
+- Show the consequences.
+- Require confirmation.
+
+For particularly destructive actions, require typed confirmation.
+
+Do not add a Reset Database button.
+
+Do not implement destructive cleanup of the existing database.
+
+Do not silently delete historical data.
+
+---
+
+# 29. ERROR HANDLING
+
+Implement proper error handling.
+
+Examples:
+
+- Firebase permission denied.
+- User not authenticated.
+- Missing role.
+- Missing assignment.
+- Missing zone.
+- Firestore query failure.
+- Index missing.
+- Task conflict.
+- Duplicate attendance.
+- Attendance window closed.
+- Invalid report.
+- Database write failure.
+- Network interruption.
+
+Display understandable messages.
+
+Do not silently fail.
+
+Do not show success messages if the database write failed.
+
+Do not pretend that data was saved.
+
+Provide retry mechanisms where appropriate.
+
+Avoid exposing sensitive Firebase details to end users.
+
+Log technical errors safely for debugging.
+
+---
+
+# 30. IMPLEMENTATION ORDER
+
+Follow this implementation sequence.
+
+## Phase 1 — Existing Project Audit
+
+Inspect:
+
+- Application architecture.
+- Firebase configuration.
+- Existing database.
+- Authentication.
+- Roles.
+- Rules.
+- Indexes.
+- Routes.
+- Existing modules.
+- Existing data.
+
+Do not modify anything destructively during this phase.
+
+## Phase 2 — Database Architecture
+
+Design the operational Firestore structure.
+
+Adapt the existing database safely.
+
+Implement data models, services, queries and record lifecycle.
+
+Preserve existing data.
+
+## Phase 3 — Authentication and Authorization
+
+Implement the three roles.
+
+Secure role assignment.
+
+Secure Admin access.
+
+Secure Cleaner access.
+
+Secure Participant access.
+
+Update Firestore Security Rules.
+
+## Phase 4 — Campus Configuration
+
+Implement:
+
+- Zones.
+- Buildings.
+- Floors.
+- Areas.
+- Dustbins.
+- Waste categories.
+
+Initialize the proposed campus configuration safely.
+
+## Phase 5 — Cleaner Assignments
+
+Implement:
+
+- Cleaner management.
+- Zone assignment.
+- Floor assignment.
+- Area assignment.
+- Assignment history.
+
+## Phase 6 — Schedules and Tasks
+
+Implement:
+
+- 7 AM morning round.
+- 12 PM midday round.
+- 4 PM afternoon round.
+- Schedule management.
+- Daily task generation.
+- Idempotency.
+- Task completion.
+- Task verification.
+
+## Phase 7 — Attendance
+
+Implement:
+
+- Attendance windows.
+- Attendance submission.
+- Present/Late/Pending/Absent logic.
+- Admin correction.
+- Attendance history.
+
+## Phase 8 — Issue Reports
+
+Implement:
+
+- Participant reporting.
+- Zone routing.
+- Cleaner notifications.
+- Admin notifications.
+- Issue status lifecycle.
+- Resolution.
+- Verification.
+- History.
+
+## Phase 9 — Maintenance
+
+Implement:
+
+- Tree trimming.
+- Lawn maintenance.
+- Garden maintenance.
+- Bin repair.
+- Other maintenance tasks.
+
+## Phase 10 — Waste Collection
+
+Implement:
+
+- Zone collection records.
+- Waste category recording.
+- Collection point.
+- Verification.
+- Transfer records.
+- Collection history.
+
+## Phase 11 — Dashboard and Analytics
+
+Implement live Admin statistics.
+
+Implement Cleaner dashboard.
+
+Implement Participant reporting interface.
+
+Ensure data is real.
+
+## Phase 12 — UI Redesign
+
+Modernize:
+
+- Navigation.
+- Dashboard.
+- Forms.
+- Tables.
+- Cards.
+- Mobile interface.
+- Empty states.
+- Error states.
+- Loading states.
+
+## Phase 13 — Security and Testing
+
+Test:
+
+- Role permissions.
+- Firestore Rules.
+- Authentication.
+- Task workflows.
+- Attendance.
+- Reports.
+- Notifications.
+- Collection records.
+- Assignment logic.
+- Data integrity.
+
+## Phase 14 — Publishing Readiness
+
+Run:
+
+- Build.
+- Type checks.
+- Existing automated tests.
+- Relevant additional tests.
+- Firestore Rules review.
+- Firebase configuration review.
+
+Fix errors.
+
+Prepare the existing application for publishing through the existing AI Studio publishing environment.
+
+Do not create a new application.
+
+Do not claim publishing is complete if it was not completed.
+
+---
+
+# 31. REQUIRED TEST SCENARIOS
+
+Test as many scenarios as possible using the actual application and the available environment.
+
+## Authentication
+
+- Existing Admin login works.
+- Cleaner login works.
+- Participant login works.
+- Role-based routing works.
+- Unauthorized access is blocked.
+- Cleaner cannot access Admin routes.
+- Participant cannot access Cleaner routes.
+- Participant cannot access Admin routes.
+
+## Assignment
+
+- Admin assigns Cleaner A to Ground Floor and 1st Floor.
+- Cleaner A sees the correct floors.
+- Cleaner A does not see Cleaner B's private assignments.
+- Cleaner B sees 2nd and 3rd floors.
+- Cleaner C sees 4th and 5th floors.
+- Reassignment changes operational routing without deleting history.
+
+## Task generation
+
+- Generate morning tasks.
+- Generate midday tasks.
+- Generate afternoon tasks.
+- Duplicate generation does not duplicate tasks.
+- Cleaner sees only assigned tasks.
+- Admin sees all tasks.
+- Cleaner can start a task.
+- Cleaner can complete a task.
+- Task history is preserved.
+- Overdue tasks appear correctly.
+
+## Morning cleaning
+
+- Morning task contains bin cleaning.
+- Morning task contains floor sweeping.
+- Morning task contains litter pickup.
+- Morning task contains waste transfer.
+
+## Midday cleaning
+
+- Midday task contains bin cleaning/emptying.
+- Midday task contains spot-cleaning when needed.
+- Midday task contains waste transfer.
+- Midday task does not automatically contain routine sweeping.
+
+## Afternoon cleaning
+
+- Afternoon task contains bin emptying.
+- Afternoon task contains final inspection.
+- Afternoon task contains waste transfer.
+- Afternoon task does not automatically contain routine sweeping.
+
+## Attendance
+
+- Attendance window opens.
+- Cleaner can submit attendance during the window.
+- Cleaner cannot submit outside the window.
+- Attendance is Present before late threshold.
+- Attendance is Late after threshold but within window.
+- Attendance remains Pending while the window is open and submission is missing.
+- Absent is not assigned prematurely.
+- Duplicate attendance submission is prevented.
+- Admin correction is recorded in audit logs.
+
+## Issue reporting
+
+- Participant submits a report.
+- Report is stored in Firestore.
+- Admin sees the report.
+- Correct cleaner receives the assigned report.
+- Unrelated cleaner does not receive the report.
+- Academic floor routing is correct.
+- Cleaner can mark the issue In Progress.
+- Cleaner can resolve the issue.
+- Admin can verify.
+- History remains.
+- Report can be reopened if permitted.
+
+## Dustbin
+
+- Admin creates a bin.
+- Admin edits a bin.
+- Admin marks a bin damaged.
+- Admin marks a bin missing.
+- Participant reports a bin.
+- Cleaner sees relevant assigned report.
+- Historical references remain.
+
+## Waste collection
+
+- Cleaner submits a collection record.
+- Category is recorded.
+- Quantity is recorded when available.
+- Admin sees collection.
+- Admin verifies.
+- Transfer record can be created.
+- History remains.
+
+## Maintenance
+
+- Admin creates a maintenance task.
+- Cleaner receives assigned task.
+- Cleaner completes task.
+- Admin verifies if required.
+- History remains.
+
+## Security
+
+- Participant cannot read cleaner attendance.
+- Participant cannot read private task records.
+- Cleaner cannot modify another cleaner's records.
+- Cleaner cannot change role.
+- Cleaner cannot modify Admin configuration.
+- Cleaner cannot modify unrelated issue records.
+- Participant cannot modify other participant reports.
+- Anonymous reporting does not expose private database records.
+- Audit logs are protected.
+
+## UI
+
+- Admin dashboard works.
+- Cleaner dashboard works.
+- Participant reporting works.
+- Mobile Cleaner interface works.
+- No horizontal overflow.
+- Forms are usable.
+- Loading states work.
+- Error states work.
+- Empty states work.
+- Database failure does not produce fake success.
+- Navigation is correct for each role.
+
+---
+
+# 32. IMPLEMENTATION QUALITY
+
+Use the existing project's conventions and technology stack.
+
+Do not rewrite the entire application unnecessarily if existing components and services can be reused.
+
+Use:
+
+- Reusable components.
+- Consistent services.
+- Centralized permission checks.
+- Consistent database queries.
+- Clear record types.
+- Maintainable code.
+- Responsive layout.
+- Proper error handling.
+- Safe state management.
+- Efficient Firestore listeners.
+
+Avoid:
+
+- Giant single-file implementations.
+- Duplicate Firebase configurations.
+- Duplicate query logic.
+- Hardcoded statistics.
+- Hardcoded operational records.
+- Unnecessary dependencies.
+- Broken routes.
+- Dead buttons.
+- Fake CRUD operations.
+- UI-only permissions.
+- Insecure Firestore Rules.
+- Unnecessary complex animations.
+- Unnecessary AI integrations.
+
+Every visible action must either work or be clearly marked as unavailable.
+
+Do not leave buttons that appear functional but do nothing.
+
+---
+
+# 33. SCOPE PRIORITY
+
+The deadline is short.
+
+Prioritize in this order:
+
+Priority 1:
+
+- Existing database preservation.
+- Authentication.
+- Roles.
+- Security Rules.
+- Zone structure.
+- Floors.
+- Dustbins.
+- Cleaner assignments.
+- Tasks.
+- Daily rounds.
+- Attendance.
+- Issue reports.
+- Database integration.
+
+Priority 2:
+
+- Collection point.
+- Waste categories.
+- Maintenance.
+- Notifications.
+- Admin dashboard.
+- Mobile Cleaner portal.
+
+Priority 3:
+
+- Analytics.
+- CSV export.
+- Map refinements.
+- Additional polish.
+- Advanced reporting.
+
+If time or technical constraints arise, complete Priority 1 before implementing decorative features.
+
+Do not waste the implementation time on:
+
+- Rewards.
+- Points.
+- Leaderboards.
+- Gamification.
+- Complex charts.
+- Image uploads.
+- AI waste recognition.
+- GPS.
+- Biometrics.
+- QR code scanning.
+- External integrations.
+- Procurement.
+- Complex background automation.
+- New unnecessary roles.
+
+---
+
+# 34. FINAL EXECUTION INSTRUCTIONS
+
+Now begin.
+
+Do not merely describe how you would build this system.
+
+Inspect the existing project first.
+
+Then implement the transformation directly within the existing GreenFest application.
+
+Preserve the current Firebase project and database.
+
+Adapt existing code, data structures and routes.
+
+Implement the operational system.
+
+Update the database architecture.
+
+Update Firestore Security Rules.
+
+Update indexes where necessary.
+
+Implement all core operational workflows.
+
+Implement the UI.
+
+Test the actual functionality.
+
+Fix errors.
+
+Do not stop after Phase 1 or Phase 2.
+
+Continue through the implementation phases as far as the environment and available tools permit.
+
+Do not ask me to manually perform tasks that you can perform directly in the current environment.
+
+Do not invent successful tests, deployments or database writes.
+
+If a task cannot be completed, identify precisely:
+
+- What was implemented.
+- What was tested.
+- What failed.
+- What remains.
+- Why it remains.
+- What manual action is required.
+
+## Final deliverable
+
+The final deliverable must be the updated existing GreenFest application, ready for demonstration and publishing as far as the available environment permits.
+
+At the end, provide a concise but detailed implementation report covering:
+
+1. Existing project audit findings.
+2. Files modified.
+3. Database collections implemented.
+4. Database migration or initialization performed.
+5. Existing data preservation.
+6. Roles and permissions.
+7. Firestore Security Rules changes.
+8. Indexes required or deployed.
+9. Implemented features.
+10. Admin workflows.
+11. Cleaner workflows.
+12. Participant workflows.
+13. Daily schedules.
+14. Attendance workflow.
+15. Issue reporting workflow.
+16. Collection point workflow.
+17. Maintenance workflow.
+18. Tests actually executed.
+19. Test results.
+20. Build result.
+21. Remaining bugs.
+22. Security limitations.
+23. Firebase Spark compatibility.
+24. Publishing status.
+25. Exact remaining actions, if any.
+
+Do not report a feature as complete merely because its UI exists.
+
+A feature is complete only when its underlying workflow and database behavior have been implemented and tested to the extent possible.
+
+Transform the EXISTING GreenFest application into a practical, secure and fully operational BAUST Campus Cleaning & Waste Management System.

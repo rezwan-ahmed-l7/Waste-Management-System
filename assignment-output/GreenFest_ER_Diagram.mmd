@@ -1,0 +1,710 @@
+erDiagram
+    %% ========================================================================
+    %% GreenFest BAUST 2027 — PostgreSQL Entity-Relationship Diagram (64 Tables)
+    %% Mirrors assignment-output/GreenFest_PostgreSQL_Complete.sql (3NF)
+    %% ========================================================================
+
+    %% --- DOMAIN A: CORE PLATFORM, IDENTITY, RBAC & GOVERNANCE ---
+    universities {
+        varchar university_id PK
+        varchar name
+        varchar short_name
+        varchar location
+        varchar campus
+        boolean is_active
+    }
+
+    users {
+        varchar uid PK
+        varchar full_name
+        varchar email UK
+        varchar university_id FK
+        varchar department
+        varchar student_id
+        varchar account_status
+        boolean email_verified
+        int total_points
+        numeric total_verified_weight
+        varchar team_id FK
+        boolean is_deleted
+    }
+
+    user_role_profiles {
+        varchar uid PK,FK
+        varchar assigned_by FK
+        timestamptz updated_at
+    }
+
+    user_roles {
+        varchar uid PK,FK
+        varchar role_name PK
+        timestamptz granted_at
+    }
+
+    user_role_stations {
+        varchar uid PK,FK
+        varchar station_id PK,FK
+    }
+
+    user_role_zones {
+        varchar uid PK,FK
+        varchar zone_id PK,FK
+    }
+
+    teams {
+        varchar team_id PK
+        varchar name
+        varchar university_id FK
+        varchar leader_uid FK
+        numeric total_verified_weight
+        int total_points
+        boolean is_deleted
+    }
+
+    team_members {
+        varchar team_id PK,FK
+        varchar member_uid PK,FK
+        timestamptz joined_at
+    }
+
+    volunteer_applications {
+        varchar volunteer_id PK
+        varchar uid UK,FK
+        varchar display_name
+        varchar university_id FK
+        varchar volunteer_status
+        varchar availability
+        varchar reviewed_by FK
+        boolean is_deleted
+    }
+
+    volunteer_review_history {
+        bigint review_event_id PK
+        varchar volunteer_id FK
+        varchar decision
+        varchar reviewed_by FK
+        timestamptz event_timestamp
+    }
+
+    volunteer_assigned_stations {
+        varchar volunteer_id PK,FK
+        varchar station_id PK,FK
+    }
+
+    volunteer_assigned_zones {
+        varchar volunteer_id PK,FK
+        varchar zone_id PK,FK
+    }
+
+    announcements {
+        varchar announcement_id PK
+        varchar title
+        text content
+        varchar audience
+        varchar published_by FK
+        varchar status
+        boolean is_deleted
+    }
+
+    notifications {
+        varchar notification_id PK
+        varchar recipient_uid FK
+        varchar actor_uid FK
+        varchar category
+        varchar notification_type
+        varchar target_portal
+        varchar zone_id FK
+        varchar related_report_id FK
+        varchar related_task_id FK
+        boolean is_read
+    }
+
+    audit_logs {
+        varchar audit_id PK
+        varchar actor_uid FK
+        varchar target_uid FK
+        varchar action
+        varchar entity_type
+        varchar entity_id
+        jsonb metadata
+        timestamptz event_timestamp
+    }
+
+    %% --- DOMAIN B: BAUST CAMPUS GEOGRAPHY, DUSTBINS & SETTINGS ---
+    campus_zones {
+        varchar zone_id PK
+        varchar zone_code UK
+        varchar name
+        boolean has_floors
+        numeric latitude
+        numeric longitude
+        int proposed_cleaner_slots
+        boolean active
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    campus_buildings {
+        varchar building_id PK
+        varchar building_code UK
+        varchar name
+        varchar zone_id FK
+        smallint floor_count
+        boolean active
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    campus_floors {
+        varchar floor_id PK
+        varchar floor_code UK
+        smallint floor_number UK
+        varchar name
+        varchar zone_id FK
+        varchar building_id FK
+        boolean active
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    campus_areas {
+        varchar area_id PK
+        varchar area_code UK
+        varchar name
+        varchar zone_id FK
+        varchar building_id FK
+        varchar floor_id FK
+        boolean active
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    campus_waste_categories {
+        varchar waste_category_id PK
+        varchar code UK
+        varchar name
+        smallint sort_order
+        boolean active
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    dustbins {
+        varchar bin_id PK
+        varchar bin_code UK
+        varchar zone_id FK
+        varchar building_id FK
+        varchar floor_id FK
+        varchar area_id FK
+        varchar compartment_mode
+        varchar status
+        boolean active
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    dustbin_compartments {
+        varchar bin_id PK,FK
+        varchar compartment_code PK
+        varchar label
+        varchar waste_category_code FK
+    }
+
+    campus_system_settings {
+        varchar setting_id PK
+        varchar campus_name
+        varchar default_collection_point
+        boolean normal_tasks_require_verification
+        boolean maintenance_tasks_require_verification
+        boolean allow_anonymous_issue_reports
+        boolean campus_initialized
+        varchar updated_by FK
+    }
+
+    %% --- DOMAIN C: BAUST CLEANING STAFFING, TASKS, ATTENDANCE, ISSUES & COLLECTION ---
+    cleaner_assignments {
+        varchar assignment_id PK
+        varchar cleaner_uid FK
+        varchar zone_id FK
+        varchar building_id FK
+        varchar assignment_type
+        boolean collection_verification_duty
+        boolean active
+        date start_date
+        date end_date
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    cleaner_assignment_floors {
+        varchar assignment_id PK,FK
+        varchar floor_id PK,FK
+    }
+
+    cleaner_assignment_areas {
+        varchar assignment_id PK,FK
+        varchar area_id PK,FK
+    }
+
+    cleaning_schedules {
+        varchar schedule_id PK
+        varchar code UK
+        varchar name
+        varchar round_type
+        time start_time
+        time due_time
+        boolean includes_floor_sweeping
+        boolean requires_verification
+        boolean active
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    cleaning_schedule_zones {
+        varchar schedule_id PK,FK
+        varchar zone_id PK,FK
+    }
+
+    cleaning_schedule_days {
+        varchar schedule_id PK,FK
+        smallint day_of_week PK
+    }
+
+    cleaning_schedule_checklist_templates {
+        varchar schedule_id PK,FK
+        smallint step_order PK
+        varchar label
+    }
+
+    cleaning_tasks {
+        varchar task_id PK
+        varchar title
+        varchar task_category
+        varchar zone_id FK
+        varchar building_id FK
+        varchar assigned_cleaner_uid FK
+        varchar schedule_id FK
+        date task_date
+        varchar priority
+        varchar status
+        varchar created_by FK
+        varchar completed_by FK
+        varchar verified_by FK
+    }
+
+    cleaning_task_floors {
+        varchar task_id PK,FK
+        varchar floor_id PK,FK
+    }
+
+    cleaning_task_areas {
+        varchar task_id PK,FK
+        varchar area_id PK,FK
+    }
+
+    cleaning_task_bins {
+        varchar task_id PK,FK
+        varchar bin_id PK,FK
+    }
+
+    cleaning_task_checklist_items {
+        varchar task_id PK,FK
+        varchar checklist_item_id PK
+        varchar label
+        varchar bin_id FK
+        boolean completed
+    }
+
+    attendance_windows {
+        varchar window_id PK
+        date window_date
+        varchar shift
+        varchar title
+        time opening_time
+        time closing_time
+        time late_threshold
+        varchar status
+        varchar created_by FK
+        varchar updated_by FK
+    }
+
+    attendance_window_zones {
+        varchar window_id PK,FK
+        varchar zone_id PK,FK
+    }
+
+    attendance_window_cleaners {
+        varchar window_id PK,FK
+        varchar cleaner_uid PK,FK
+    }
+
+    attendance_records {
+        varchar record_id PK
+        varchar cleaner_uid UK,FK
+        varchar window_id UK,FK
+        date attendance_date
+        varchar shift
+        varchar zone_id FK
+        varchar status
+        varchar corrected_by FK
+    }
+
+    attendance_correction_history {
+        bigint correction_id PK
+        varchar record_id FK
+        varchar previous_status
+        varchar next_status
+        varchar corrected_by FK
+        varchar reason
+    }
+
+    issue_reports {
+        varchar report_id PK
+        varchar zone_id FK
+        varchar building_id FK
+        varchar floor_id FK
+        varchar area_id FK
+        varchar bin_id FK
+        varchar issue_type
+        varchar reporter_uid FK
+        boolean is_anonymous
+        varchar priority
+        varchar status
+        varchar resolved_by FK
+        varchar verified_by FK
+    }
+
+    issue_report_assigned_cleaners {
+        varchar report_id PK,FK
+        varchar cleaner_uid PK,FK
+    }
+
+    issue_report_action_history {
+        bigint action_event_id PK
+        varchar report_id FK
+        varchar action
+        varchar status_after
+        timestamptz event_timestamp
+    }
+
+    waste_collection_records {
+        varchar record_id PK
+        varchar cleaner_uid FK
+        varchar zone_id FK
+        date collection_date
+        varchar round_type
+        varchar waste_category_code FK
+        numeric quantity
+        varchar unit
+        varchar verification_status
+        varchar submitted_by FK
+        varchar verified_by FK
+        varchar verifier_assignment_id FK
+    }
+
+    collection_point_transfers {
+        varchar transfer_id PK
+        date transfer_date
+        varchar waste_category_code FK
+        numeric quantity
+        varchar unit
+        varchar destination
+        varchar responsible_uid FK
+        varchar verified_by FK
+    }
+
+    maintenance_tasks {
+        varchar task_id PK
+        varchar title
+        varchar task_type
+        varchar zone_id FK
+        varchar area_id FK
+        varchar bin_id FK
+        varchar assigned_cleaner_uid FK
+        date due_date
+        boolean requires_authorized_personnel
+        varchar status
+        varchar created_by FK
+        varchar completed_by FK
+        varchar verified_by FK
+    }
+
+    %% --- DOMAIN D: LEGACY PRESERVED RECYCLING, SHIFTS & REWARDS ---
+    stations {
+        varchar station_id PK
+        varchar code UK
+        varchar name
+        varchar university_id FK
+        varchar operating_status
+        boolean is_deleted
+    }
+
+    station_accepted_categories {
+        varchar station_id PK,FK
+        varchar waste_category PK
+    }
+
+    station_assigned_volunteers {
+        varchar station_id PK,FK
+        varchar volunteer_uid PK,FK
+    }
+
+    contributions {
+        varchar contribution_id PK
+        varchar participant_uid FK
+        varchar university_id FK
+        varchar team_id FK
+        varchar station_id FK
+        varchar waste_category
+        numeric verified_weight
+        varchar status
+        varchar verified_by FK
+        varchar approved_by FK
+        int points_awarded
+    }
+
+    contribution_action_history {
+        bigint action_id PK
+        varchar contribution_id FK
+        varchar action
+        varchar actor_uid FK
+        varchar status_after
+    }
+
+    legacy_shifts {
+        varchar shift_id PK
+        varchar station_id FK
+        varchar university_id FK
+        timestamptz start_time
+        timestamptz end_time
+        varchar shift_status
+        varchar created_by FK
+    }
+
+    legacy_shift_volunteers {
+        varchar shift_id PK,FK
+        varchar volunteer_uid PK,FK
+    }
+
+    legacy_attendance {
+        varchar attendance_id PK
+        varchar volunteer_uid FK
+        varchar shift_id FK
+        varchar station_id FK
+        varchar attendance_status
+        varchar recorded_by FK
+    }
+
+    reward_catalog {
+        varchar reward_id PK
+        varchar name
+        int points_required
+        int available_quantity
+        boolean is_active
+    }
+
+    reward_claims {
+        varchar claim_id PK
+        varchar participant_uid FK
+        varchar reward_id FK
+        int points_spent
+        varchar claim_status
+        varchar processed_by FK
+    }
+
+    reward_ledger {
+        varchar ledger_id PK
+        varchar participant_uid FK
+        varchar transaction_type
+        int points
+        varchar reference_type UK
+        varchar reference_id UK
+        varchar approved_by FK
+    }
+
+    support_tickets {
+        varchar ticket_id PK
+        varchar created_by FK
+        varchar category
+        varchar status
+        varchar assigned_to FK
+    }
+
+    incidents {
+        varchar incident_id PK
+        varchar reported_by FK
+        varchar station_id FK
+        varchar severity
+        varchar status
+        varchar resolved_by FK
+    }
+
+    station_inventory {
+        varchar inventory_id PK
+        varchar station_id UK,FK
+        varchar waste_category UK
+        numeric current_weight
+        varchar last_updated_by FK
+    }
+
+    handovers {
+        varchar handover_id PK
+        varchar station_id FK
+        varchar waste_category
+        numeric weight
+        varchar handed_over_by FK
+        varchar handover_status
+    }
+
+    qr_tokens {
+        varchar token_id PK
+        varchar station_id FK
+        varchar created_by FK
+        boolean is_active
+    }
+
+    system_config {
+        varchar config_id PK
+        varchar platform_status
+        varchar rounding_mode
+        boolean demo_seeded
+    }
+
+    system_points_rates {
+        varchar config_id PK,FK
+        varchar waste_category PK
+        int points_per_kg
+    }
+
+    %% --- KEY RELATIONSHIPS ---
+    universities ||--o{ users : "enrolls"
+    universities ||--o{ teams : "hosts"
+    universities ||--o{ stations : "operates_legacy"
+    universities ||--o{ volunteer_applications : "receives_applications"
+    universities ||--o{ contributions : "records_legacy"
+    universities ||--o{ legacy_shifts : "schedules_legacy"
+
+    users ||--o| user_role_profiles : "has_rbac_profile"
+    users ||--o{ user_role_profiles : "assigns_roles"
+    user_role_profiles ||--o{ user_roles : "grants"
+    user_role_profiles ||--o{ user_role_stations : "scopes_station"
+    user_role_profiles ||--o{ user_role_zones : "scopes_zone"
+    stations ||--o{ user_role_stations : "linked_to_role"
+    campus_zones ||--o{ user_role_zones : "linked_to_role"
+
+    teams }o--|| users : "led_by"
+    teams ||--o{ users : "contains_primary_team"
+    teams ||--o{ team_members : "has_members"
+    users ||--o{ team_members : "joins"
+
+    users ||--o| volunteer_applications : "applies_as_cleaner"
+    volunteer_applications ||--o{ volunteer_review_history : "logs_review"
+    volunteer_applications ||--o{ volunteer_assigned_stations : "assigned_legacy_station"
+    volunteer_applications ||--o{ volunteer_assigned_zones : "assigned_campus_zone"
+    stations ||--o{ volunteer_assigned_stations : "receives"
+    campus_zones ||--o{ volunteer_assigned_zones : "receives"
+
+    campus_zones ||--o{ campus_buildings : "contains"
+    campus_zones ||--o{ campus_floors : "contains"
+    campus_buildings ||--o{ campus_floors : "has_floors"
+    campus_zones ||--o{ campus_areas : "contains"
+    campus_buildings ||--o{ campus_areas : "locates"
+    campus_floors ||--o{ campus_areas : "locates"
+
+    campus_zones ||--o{ dustbins : "hosts"
+    campus_buildings ||--o{ dustbins : "houses"
+    campus_floors ||--o{ dustbins : "places"
+    campus_areas ||--o{ dustbins : "places"
+    dustbins ||--o{ dustbin_compartments : "splits_into"
+    campus_waste_categories ||--o{ dustbin_compartments : "classifies"
+
+    campus_zones ||--o{ cleaner_assignments : "staffs"
+    campus_buildings ||--o{ cleaner_assignments : "scopes"
+    users ||--o{ cleaner_assignments : "assigned_cleaner"
+    cleaner_assignments ||--o{ cleaner_assignment_floors : "covers_floors"
+    campus_floors ||--o{ cleaner_assignment_floors : "covered_by"
+    cleaner_assignments ||--o{ cleaner_assignment_areas : "covers_areas"
+    campus_areas ||--o{ cleaner_assignment_areas : "covered_by"
+
+    cleaning_schedules ||--o{ cleaning_schedule_zones : "applies_to_zone"
+    campus_zones ||--o{ cleaning_schedule_zones : "scheduled_for"
+    cleaning_schedules ||--o{ cleaning_schedule_days : "runs_on_days"
+    cleaning_schedules ||--o{ cleaning_schedule_checklist_templates : "defines_steps"
+    cleaning_schedules ||--o{ cleaning_tasks : "generates"
+
+    campus_zones ||--o{ cleaning_tasks : "targeted_by"
+    campus_buildings ||--o{ cleaning_tasks : "targeted_by"
+    users ||--o{ cleaning_tasks : "executes"
+    cleaning_tasks ||--o{ cleaning_task_floors : "cleans_floors"
+    campus_floors ||--o{ cleaning_task_floors : "cleaned_in"
+    cleaning_tasks ||--o{ cleaning_task_areas : "cleans_areas"
+    campus_areas ||--o{ cleaning_task_areas : "cleaned_in"
+    cleaning_tasks ||--o{ cleaning_task_bins : "empties_bins"
+    dustbins ||--o{ cleaning_task_bins : "emptied_in"
+    cleaning_tasks ||--o{ cleaning_task_checklist_items : "tracks_checklist"
+    dustbins ||--o{ cleaning_task_checklist_items : "checked_item"
+
+    attendance_windows ||--o{ attendance_window_zones : "applies_to_zone"
+    campus_zones ||--o{ attendance_window_zones : "included_in"
+    attendance_windows ||--o{ attendance_window_cleaners : "targets_cleaner"
+    users ||--o{ attendance_window_cleaners : "expected_at"
+    attendance_windows ||--o{ attendance_records : "collects"
+    users ||--o{ attendance_records : "submits"
+    campus_zones ||--o{ attendance_records : "logged_for"
+    attendance_records ||--o{ attendance_correction_history : "audits_corrections"
+
+    campus_zones ||--o{ issue_reports : "receives_issue"
+    campus_buildings ||--o{ issue_reports : "reported_in"
+    campus_floors ||--o{ issue_reports : "reported_on"
+    campus_areas ||--o{ issue_reports : "reported_at"
+    dustbins ||--o{ issue_reports : "flagged_bin"
+    users ||--o{ issue_reports : "reports_issue"
+    issue_reports ||--o{ issue_report_assigned_cleaners : "routed_to"
+    users ||--o{ issue_report_assigned_cleaners : "assigned_issue"
+    issue_reports ||--o{ issue_report_action_history : "tracks_actions"
+
+    users ||--o{ waste_collection_records : "logs_stage1"
+    campus_zones ||--o{ waste_collection_records : "collected_from"
+    campus_waste_categories ||--o{ waste_collection_records : "categorizes"
+    cleaner_assignments ||--o{ waste_collection_records : "authorizes_peer_verifier"
+    campus_waste_categories ||--o{ collection_point_transfers : "transfers_category"
+    users ||--o{ collection_point_transfers : "executes_stage2"
+
+    campus_zones ||--o{ maintenance_tasks : "requires_maintenance"
+    campus_areas ||--o{ maintenance_tasks : "located_at"
+    dustbins ||--o{ maintenance_tasks : "repairs_bin"
+    users ||--o{ maintenance_tasks : "assigned_maint"
+
+    users ||--o{ announcements : "publishes"
+    users ||--o{ notifications : "receives"
+    campus_zones ||--o{ notifications : "relates_to_zone"
+    issue_reports ||--o{ notifications : "relates_to_issue"
+    cleaning_tasks ||--o{ notifications : "relates_to_task"
+    users ||--o{ audit_logs : "actors_audit"
+    users ||--o{ campus_system_settings : "updates_settings"
+
+    stations ||--o{ station_accepted_categories : "accepts"
+    stations ||--o{ station_assigned_volunteers : "assigns"
+    users ||--o{ station_assigned_volunteers : "staffs_station"
+    users ||--o{ contributions : "submits"
+    teams ||--o{ contributions : "attributes"
+    stations ||--o{ contributions : "receives_contrib"
+    contributions ||--o{ contribution_action_history : "logs_stages"
+    stations ||--o{ legacy_shifts : "schedules"
+    legacy_shifts ||--o{ legacy_shift_volunteers : "assigns"
+    users ||--o{ legacy_shift_volunteers : "works_shift"
+    legacy_shifts ||--o{ legacy_attendance : "records"
+    users ||--o{ legacy_attendance : "attends"
+    stations ||--o{ legacy_attendance : "logs_at"
+
+    users ||--o{ reward_claims : "redeems"
+    reward_catalog ||--o{ reward_claims : "fulfilled_from"
+    users ||--o{ reward_ledger : "accrues_points"
+    users ||--o{ support_tickets : "files_ticket"
+    stations ||--o{ incidents : "reports_incident"
+    users ||--o{ incidents : "files_incident"
+    stations ||--o{ station_inventory : "stocks"
+    stations ||--o{ handovers : "hands_over"
+    users ||--o{ handovers : "initiates_handover"
+    stations ||--o{ qr_tokens : "issues_qr"
+    system_config ||--o{ system_points_rates : "configures_rates"

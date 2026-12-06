@@ -1,0 +1,1971 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Primitive Definitions
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'www.gamingstsr1000@gmail.com';
+    }
+
+    function userProfileExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isNotSuspended() {
+      return isBootstrappedSuperAdmin() ||
+             !userProfileExists() ||
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.account_status != 'suspended';
+    }
+
+    function isActiveVerifiedUser() {
+      return isEmailVerified() && isNotSuspended();
+    }
+
+    function hasRoleDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/userRoles/$(request.auth.uid));
+    }
+
+    function roleData() {
+      return get(/databases/$(database)/documents/userRoles/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() ||
+             (isEmailVerified() && hasRoleDoc() && 'super_admin' in roleData().roles);
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() ||
+             (isEmailVerified() && hasRoleDoc() && 'admin' in roleData().roles);
+    }
+
+    function isWasteManager() {
+      return isAdmin() || (isEmailVerified() && hasRoleDoc() && 'waste_manager' in roleData().roles);
+    }
+
+    function isVolunteer() {
+      return isEmailVerified() && hasRoleDoc() && 'volunteer' in roleData().roles;
+    }
+
+    function isCleaner() {
+      return isEmailVerified() && hasRoleDoc() && roleData().roles.hasAny(['cleaner', 'volunteer', 'waste_manager']);
+    }
+
+    function isVolunteerForStation(stationId) {
+      return isVolunteer() && stationId in roleData().assigned_station_ids;
+    }
+
+    function isTargetAdminOrSuperAdmin(uid) {
+      return exists(/databases/$(database)/documents/userRoles/$(uid)) &&
+             get(/databases/$(database)/documents/userRoles/$(uid)).data.roles.hasAny(['admin', 'super_admin']);
+    }
+
+    function isValidWasteCategory(cat) {
+      return cat in ['Plastic', 'Paper', 'Metal', 'Glass', 'Organic', 'E-waste', 'Other'];
+    }
+
+    function isValidCampusWasteCategoryCode(code) {
+      return code in ['organic_compostable', 'recyclable', 'non_recyclable'];
+    }
+
+    function isValidRoundType(r) {
+      return r in ['morning', 'midday', 'afternoon', 'custom'];
+    }
+
+    function isValidPriority(p) {
+      return p in ['low', 'medium', 'high', 'urgent'];
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptNullableString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptNumber(data, field) {
+      return !(field in data) || (data[field] is number);
+    }
+
+    function isOptNullableNumber(data, field) {
+      return !(field in data) || data[field] == null || (data[field] is number);
+    }
+
+    function isOptTimestamp(data, field) {
+      return !(field in data) || (data[field] is timestamp);
+    }
+
+    function isOptList(data, field, maxLen) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    }
+
+    function isValidContributionStatus(st) {
+      return st in [
+        'pending_volunteer_verification',
+        'pending_admin_review',
+        'rejected_by_volunteer',
+        'approved',
+        'rejected_by_admin',
+        'returned_for_reverification'
+      ];
+    }
+
+    function isDemoMetaValid(data) {
+      return data.is_demo_seed is bool &&
+             isOptString(data, 'dataset_id', 64) &&
+             isOptNumber(data, 'seed_version');
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 2: Validation Blueprints (Legacy Preserved + BAUST Campus Ops)
+    // -------------------------------------------------------------------------
+    function isValidUniversity(data) {
+      return data.keys().hasAll(['name', 'short_name', 'location', 'campus', 'is_active', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['name', 'short_name', 'location', 'campus', 'is_active', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+             data.short_name is string && data.short_name.size() >= 2 && data.short_name.size() <= 24 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+             data.campus is string && data.campus.size() >= 2 && data.campus.size() <= 120 &&
+             data.is_active is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'full_name', 'email', 'university_id', 'department', 'account_status', 'email_verified', 'total_points', 'total_verified_weight', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['uid', 'full_name', 'email', 'phone', 'university_id', 'department', 'student_id', 'profile_photo_url', 'account_status', 'email_verified', 'total_points', 'total_verified_weight', 'approved_contributions_count', 'points_updated_at', 'last_claim_id', 'team_id', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.uid) &&
+             data.full_name is string && data.full_name.size() >= 2 && data.full_name.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             isOptString(data, 'phone', 32) &&
+             isValidId(data.university_id) &&
+             data.department is string && data.department.size() >= 1 && data.department.size() <= 80 &&
+             isOptString(data, 'student_id', 40) &&
+             isOptString(data, 'profile_photo_url', 500) &&
+             data.account_status in ['active', 'suspended', 'pending_verification'] &&
+             data.email_verified is bool &&
+             data.total_points is number && data.total_points >= 0 &&
+             data.total_verified_weight is number && data.total_verified_weight >= 0 &&
+             (!('approved_contributions_count' in data) || (data.approved_contributions_count is number && data.approved_contributions_count >= 0)) &&
+             isOptTimestamp(data, 'points_updated_at') &&
+             isOptString(data, 'last_claim_id', 128) &&
+             isOptString(data, 'team_id', 128) &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidUserRole(data) {
+      return data.keys().hasAll(['uid', 'roles', 'assigned_station_ids', 'assigned_zones', 'assigned_by', 'updated_at']) &&
+             data.keys().hasOnly(['uid', 'roles', 'assigned_station_ids', 'assigned_zones', 'assigned_by', 'updated_at']) &&
+             isValidId(data.uid) &&
+             data.roles is list && data.roles.size() >= 0 && data.roles.size() <= 6 &&
+             data.roles.hasOnly(['participant', 'cleaner', 'volunteer', 'waste_manager', 'admin', 'super_admin']) &&
+             data.assigned_station_ids is list && data.assigned_station_ids.size() <= 20 &&
+             (data.assigned_station_ids.size() == 0 || data.assigned_station_ids[0] is string) &&
+             data.assigned_zones is list && data.assigned_zones.size() <= 20 &&
+             (data.assigned_zones.size() == 0 || data.assigned_zones[0] is string) &&
+             isValidId(data.assigned_by) &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll(['name', 'university_id', 'leader_uid', 'member_uids', 'total_verified_weight', 'total_points', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['name', 'description', 'university_id', 'leader_uid', 'member_uids', 'total_verified_weight', 'total_points', 'approved_contributions_count', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             isOptString(data, 'description', 400) &&
+             isValidId(data.university_id) &&
+             isValidId(data.leader_uid) &&
+             data.member_uids is list && data.member_uids.size() >= 1 && data.member_uids.size() <= 25 &&
+             data.member_uids[0] is string &&
+             data.total_verified_weight is number && data.total_verified_weight >= 0 &&
+             data.total_points is number && data.total_points >= 0 &&
+             (!('approved_contributions_count' in data) || (data.approved_contributions_count is number && data.approved_contributions_count >= 0)) &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidStation(data) {
+      return data.keys().hasAll(['name', 'code', 'university_id', 'location_name', 'latitude', 'longitude', 'accepted_categories', 'operating_status', 'assigned_volunteer_uids', 'is_demo_coordinates', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['name', 'code', 'university_id', 'location_name', 'latitude', 'longitude', 'accepted_categories', 'operating_status', 'assigned_volunteer_uids', 'is_demo_coordinates', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.code is string && data.code.size() >= 2 && data.code.size() <= 24 &&
+             isValidId(data.university_id) &&
+             data.location_name is string && data.location_name.size() >= 2 && data.location_name.size() <= 140 &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.accepted_categories is list && data.accepted_categories.size() >= 1 && data.accepted_categories.size() <= 10 &&
+             data.accepted_categories[0] is string &&
+             data.operating_status in ['open', 'busy', 'maintenance', 'closed'] &&
+             data.assigned_volunteer_uids is list && data.assigned_volunteer_uids.size() <= 30 &&
+             (data.assigned_volunteer_uids.size() == 0 || data.assigned_volunteer_uids[0] is string) &&
+             data.is_demo_coordinates is bool &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidContribution(data) {
+      return data.keys().hasAll(['participant_uid', 'participant_name_snapshot', 'university_id', 'station_id', 'waste_category', 'estimated_weight', 'verified_weight', 'unit', 'submission_status', 'verification_status', 'submitted_at', 'points_awarded', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['participant_uid', 'participant_name_snapshot', 'university_id', 'department', 'team_id', 'station_id', 'waste_category', 'verified_category', 'estimated_weight', 'claimed_weight', 'verified_weight', 'unit', 'description', 'evidence_url', 'submission_status', 'verification_status', 'status', 'verified_by', 'verified_by_name', 'verification_notes', 'submitted_at', 'verified_at', 'approved_by', 'approved_by_name', 'approved_at', 'rejected_by', 'rejected_by_name', 'rejected_at', 'rejection_reason', 'returned_by', 'returned_by_name', 'returned_at', 'return_reason', 'action_history', 'points_awarded', 'is_deleted', 'deleted_at', 'deleted_by', 'deletion_reason', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.participant_uid) &&
+             data.participant_name_snapshot is string && data.participant_name_snapshot.size() >= 1 && data.participant_name_snapshot.size() <= 100 &&
+             isValidId(data.university_id) &&
+             isOptString(data, 'department', 80) &&
+             isOptString(data, 'team_id', 128) &&
+             isValidId(data.station_id) &&
+             isValidWasteCategory(data.waste_category) &&
+             (!('verified_category' in data) || isValidWasteCategory(data.verified_category)) &&
+             data.estimated_weight is number && data.estimated_weight > 0 && data.estimated_weight <= 5000 &&
+             (!('claimed_weight' in data) || (data.claimed_weight is number && data.claimed_weight > 0 && data.claimed_weight <= 5000)) &&
+             data.verified_weight is number && data.verified_weight >= 0 && data.verified_weight <= 5000 &&
+             data.unit == 'kg' &&
+             isOptString(data, 'description', 400) &&
+             isOptString(data, 'evidence_url', 500) &&
+             data.submission_status in ['submitted', 'cancelled'] &&
+             data.verification_status in ['pending', 'verified', 'rejected', 'flagged'] &&
+             (!('status' in data) || isValidContributionStatus(data.status)) &&
+             isOptString(data, 'verified_by', 128) &&
+             isOptString(data, 'verified_by_name', 100) &&
+             isOptString(data, 'verification_notes', 400) &&
+             data.submitted_at is timestamp &&
+             isOptTimestamp(data, 'verified_at') &&
+             isOptString(data, 'approved_by', 128) &&
+             isOptString(data, 'approved_by_name', 100) &&
+             isOptTimestamp(data, 'approved_at') &&
+             isOptString(data, 'rejected_by', 128) &&
+             isOptString(data, 'rejected_by_name', 100) &&
+             isOptTimestamp(data, 'rejected_at') &&
+             isOptString(data, 'rejection_reason', 400) &&
+             isOptString(data, 'returned_by', 128) &&
+             isOptString(data, 'returned_by_name', 100) &&
+             isOptTimestamp(data, 'returned_at') &&
+             isOptString(data, 'return_reason', 400) &&
+             isOptList(data, 'action_history', 25) &&
+             data.points_awarded is number && data.points_awarded >= 0 && data.points_awarded <= 100000 &&
+             data.is_deleted is bool &&
+             isOptTimestamp(data, 'deleted_at') &&
+             isOptString(data, 'deleted_by', 128) &&
+             isOptString(data, 'deletion_reason', 240) &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidVolunteer(data) {
+      return data.keys().hasAll(['uid', 'display_name', 'university_id', 'assigned_station_ids', 'assigned_zones', 'volunteer_status', 'availability', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['uid', 'display_name', 'email', 'university_id', 'department', 'student_id', 'phone', 'motivation', 'preferred_station_id', 'assigned_station_ids', 'assigned_zones', 'volunteer_status', 'availability', 'reviewed_by', 'reviewed_by_name', 'reviewed_at', 'rejection_reason', 'review_history', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.uid) &&
+             data.display_name is string && data.display_name.size() >= 2 && data.display_name.size() <= 100 &&
+             isOptString(data, 'email', 160) &&
+             isValidId(data.university_id) &&
+             isOptString(data, 'department', 80) &&
+             isOptString(data, 'student_id', 40) &&
+             isOptString(data, 'phone', 32) &&
+             isOptString(data, 'motivation', 500) &&
+             isOptString(data, 'preferred_station_id', 128) &&
+             data.assigned_station_ids is list && data.assigned_station_ids.size() <= 20 &&
+             (data.assigned_station_ids.size() == 0 || data.assigned_station_ids[0] is string) &&
+             data.assigned_zones is list && data.assigned_zones.size() <= 20 &&
+             (data.assigned_zones.size() == 0 || data.assigned_zones[0] is string) &&
+             data.volunteer_status in ['pending', 'approved', 'rejected', 'suspended'] &&
+             data.availability is string && data.availability.size() <= 160 &&
+             isOptString(data, 'reviewed_by', 128) &&
+             isOptString(data, 'reviewed_by_name', 100) &&
+             isOptTimestamp(data, 'reviewed_at') &&
+             isOptString(data, 'rejection_reason', 400) &&
+             isOptList(data, 'review_history', 25) &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidShift(data) {
+      return data.keys().hasAll(['station_id', 'university_id', 'volunteer_uids', 'start_time', 'end_time', 'shift_status', 'created_by', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['station_id', 'station_name', 'university_id', 'volunteer_uids', 'start_time', 'end_time', 'shift_status', 'created_by', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.station_id) &&
+             isOptString(data, 'station_name', 100) &&
+             isValidId(data.university_id) &&
+             data.volunteer_uids is list && data.volunteer_uids.size() <= 20 &&
+             (data.volunteer_uids.size() == 0 || data.volunteer_uids[0] is string) &&
+             data.start_time is timestamp &&
+             data.end_time is timestamp &&
+             data.shift_status in ['scheduled', 'active', 'completed', 'cancelled'] &&
+             isValidId(data.created_by) &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['volunteer_uid', 'shift_id', 'station_id', 'attendance_status', 'recorded_by', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['volunteer_uid', 'volunteer_name', 'shift_id', 'station_id', 'check_in', 'check_out', 'attendance_status', 'recorded_by', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.volunteer_uid) &&
+             isOptString(data, 'volunteer_name', 100) &&
+             isValidId(data.shift_id) &&
+             isValidId(data.station_id) &&
+             isOptTimestamp(data, 'check_in') &&
+             isOptTimestamp(data, 'check_out') &&
+             data.attendance_status in ['checked_in', 'checked_out', 'absent'] &&
+             isValidId(data.recorded_by) &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidRewardCatalogItem(data) {
+      return data.keys().hasAll(['name', 'description', 'points_required', 'available_quantity', 'is_active', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['name', 'description', 'points_required', 'available_quantity', 'image_url', 'is_active', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.description is string && data.description.size() <= 400 &&
+             data.points_required is number && data.points_required > 0 && data.points_required <= 100000 &&
+             data.available_quantity is number && data.available_quantity >= 0 && data.available_quantity <= 100000 &&
+             isOptString(data, 'image_url', 500) &&
+             data.is_active is bool &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidRewardClaim(data) {
+      return data.keys().hasAll(['participant_uid', 'reward_id', 'points_spent', 'claim_status', 'claimed_at', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['participant_uid', 'participant_name', 'reward_id', 'reward_name', 'points_spent', 'claim_status', 'claimed_at', 'processed_by', 'processed_at', 'notes', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.participant_uid) &&
+             isOptString(data, 'participant_name', 100) &&
+             isValidId(data.reward_id) &&
+             isOptString(data, 'reward_name', 100) &&
+             data.points_spent is number && data.points_spent > 0 && data.points_spent <= 100000 &&
+             data.claim_status in ['pending', 'approved', 'rejected', 'fulfilled'] &&
+             data.claimed_at is timestamp &&
+             isOptString(data, 'processed_by', 128) &&
+             isOptTimestamp(data, 'processed_at') &&
+             isOptString(data, 'notes', 300) &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidRewardLedger(data) {
+      return data.keys().hasAll(['participant_uid', 'transaction_type', 'points', 'reference_type', 'reference_id', 'description', 'created_at', 'is_demo_seed']) &&
+             data.keys().hasOnly(['participant_uid', 'transaction_type', 'points', 'reference_type', 'reference_id', 'description', 'approved_by', 'approved_by_name', 'created_at', 'is_demo_seed', 'dataset_id', 'seed_version']) &&
+             isValidId(data.participant_uid) &&
+             data.transaction_type in ['earn', 'spend', 'refund', 'adjustment'] &&
+             data.points is number && data.points > 0 && data.points <= 100000 &&
+             data.reference_type in ['contribution', 'reward_claim', 'admin_adjustment'] &&
+             isValidId(data.reference_id) &&
+             data.description is string && data.description.size() <= 300 &&
+             isOptString(data, 'approved_by', 128) &&
+             isOptString(data, 'approved_by_name', 100) &&
+             data.created_at is timestamp &&
+             isDemoMetaValid(data);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'content', 'audience', 'published_by', 'published_at', 'status', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['title', 'content', 'audience', 'published_by', 'published_at', 'status', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.content is string && data.content.size() >= 2 && data.content.size() <= 2000 &&
+             data.audience in ['all', 'participants', 'cleaners', 'volunteers', 'staff'] &&
+             isValidId(data.published_by) &&
+             data.published_at is timestamp &&
+             data.status in ['published', 'draft', 'archived'] &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll(['created_by', 'subject', 'description', 'category', 'status', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['created_by', 'creator_name', 'subject', 'description', 'category', 'status', 'assigned_to', 'resolution_notes', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.created_by) &&
+             isOptString(data, 'creator_name', 100) &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 1500 &&
+             data.category in ['contribution', 'rewards', 'station', 'account', 'other'] &&
+             data.status in ['open', 'in_progress', 'resolved', 'closed'] &&
+             isOptString(data, 'assigned_to', 128) &&
+             isOptString(data, 'resolution_notes', 500) &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidIncident(data) {
+      return data.keys().hasAll(['reported_by', 'station_id', 'incident_type', 'description', 'severity', 'status', 'is_deleted', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['reported_by', 'reporter_name', 'station_id', 'station_name', 'incident_type', 'description', 'severity', 'status', 'resolved_by', 'resolution_notes', 'is_deleted', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.reported_by) &&
+             isOptString(data, 'reporter_name', 100) &&
+             isValidId(data.station_id) &&
+             isOptString(data, 'station_name', 100) &&
+             data.incident_type in ['overflow', 'contamination', 'equipment', 'safety', 'other'] &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+             data.severity in ['low', 'medium', 'high', 'critical'] &&
+             data.status in ['open', 'investigating', 'resolved'] &&
+             isOptString(data, 'resolved_by', 128) &&
+             isOptString(data, 'resolution_notes', 500) &&
+             data.is_deleted is bool &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidInventory(data) {
+      return data.keys().hasAll(['station_id', 'waste_category', 'current_weight', 'unit', 'last_updated_by', 'updated_at', 'is_demo_seed']) &&
+             data.keys().hasOnly(['station_id', 'station_name', 'waste_category', 'current_weight', 'unit', 'last_updated_by', 'updated_at', 'is_demo_seed', 'dataset_id', 'seed_version']) &&
+             isValidId(data.station_id) &&
+             isOptString(data, 'station_name', 100) &&
+             isValidWasteCategory(data.waste_category) &&
+             data.current_weight is number && data.current_weight >= 0 && data.current_weight <= 1000000 &&
+             data.unit == 'kg' &&
+             isValidId(data.last_updated_by) &&
+             data.updated_at is timestamp &&
+             isDemoMetaValid(data);
+    }
+
+    function isValidHandover(data) {
+      return data.keys().hasAll(['station_id', 'waste_category', 'weight', 'unit', 'received_by', 'handed_over_by', 'handover_status', 'handover_date', 'is_demo_seed', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['station_id', 'station_name', 'waste_category', 'weight', 'unit', 'received_by', 'handed_over_by', 'handover_status', 'handover_date', 'notes', 'is_demo_seed', 'dataset_id', 'seed_version', 'created_at', 'updated_at']) &&
+             isValidId(data.station_id) &&
+             isOptString(data, 'station_name', 100) &&
+             isValidWasteCategory(data.waste_category) &&
+             data.weight is number && data.weight > 0 && data.weight <= 100000 &&
+             data.unit == 'kg' &&
+             data.received_by is string && data.received_by.size() >= 2 && data.received_by.size() <= 120 &&
+             isValidId(data.handed_over_by) &&
+             data.handover_status in ['pending', 'completed', 'cancelled'] &&
+             data.handover_date is timestamp &&
+             isOptString(data, 'notes', 400) &&
+             isDemoMetaValid(data) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actor_uid', 'action', 'entity_type', 'entity_id', 'description', 'timestamp']) &&
+             data.keys().hasOnly(['actor_uid', 'actor_email', 'action', 'entity_type', 'entity_id', 'description', 'timestamp', 'target_uid', 'related_document_id', 'old_value', 'new_value', 'reason', 'metadata']) &&
+             isValidId(data.actor_uid) &&
+             isOptString(data, 'actor_email', 160) &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.entity_type is string && data.entity_type.size() >= 2 && data.entity_type.size() <= 60 &&
+             isValidId(data.entity_id) &&
+             data.description is string && data.description.size() <= 500 &&
+             isOptString(data, 'target_uid', 128) &&
+             isOptString(data, 'related_document_id', 128) &&
+             isOptString(data, 'old_value', 300) &&
+             isOptString(data, 'new_value', 300) &&
+             isOptString(data, 'reason', 400) &&
+             data.timestamp is timestamp &&
+             (!( 'metadata' in data ) || (data.metadata is map && data.metadata.size() <= 15));
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll(['participant_uid', 'display_name', 'university_id', 'points', 'verified_weight', 'is_demo_seed', 'updated_at']) &&
+             data.keys().hasOnly(['participant_uid', 'display_name', 'university_id', 'department', 'team_id', 'team_name', 'points', 'verified_weight', 'verified_count', 'points_updated_at', 'is_demo_seed', 'dataset_id', 'seed_version', 'updated_at']) &&
+             isValidId(data.participant_uid) &&
+             data.display_name is string && data.display_name.size() >= 1 && data.display_name.size() <= 100 &&
+             isValidId(data.university_id) &&
+             isOptString(data, 'department', 80) &&
+             isOptString(data, 'team_id', 128) &&
+             isOptString(data, 'team_name', 80) &&
+             data.points is number && data.points >= 0 &&
+             data.verified_weight is number && data.verified_weight >= 0 &&
+             isOptNumber(data, 'verified_count') &&
+             isOptTimestamp(data, 'points_updated_at') &&
+             isDemoMetaValid(data) &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidPublicStats(data) {
+      return data.keys().hasAll(['total_participants', 'total_volunteers', 'total_verified_weight', 'total_contributions', 'total_points_awarded', 'total_recycled_weight', 'total_stations', 'updated_at']) &&
+             data.keys().hasOnly(['total_participants', 'total_volunteers', 'total_verified_weight', 'total_contributions', 'total_points_awarded', 'total_recycled_weight', 'total_stations', 'demo_participants', 'demo_volunteers', 'demo_verified_weight', 'demo_contributions', 'demo_points_awarded', 'demo_recycled_weight', 'updated_at']) &&
+             data.total_participants is number && data.total_participants >= 0 &&
+             data.total_volunteers is number && data.total_volunteers >= 0 &&
+             data.total_verified_weight is number && data.total_verified_weight >= 0 &&
+             data.total_contributions is number && data.total_contributions >= 0 &&
+             data.total_points_awarded is number && data.total_points_awarded >= 0 &&
+             data.total_recycled_weight is number && data.total_recycled_weight >= 0 &&
+             data.total_stations is number && data.total_stations >= 0 &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidSystemConfig(data) {
+      return data.keys().hasAll(['active_dataset', 'seed_version', 'demo_seeded', 'platform_status', 'points_per_kg', 'rounding_mode', 'updated_at']) &&
+             data.keys().hasOnly(['active_dataset', 'seed_version', 'demo_seeded', 'platform_status', 'points_per_kg', 'rounding_mode', 'updated_at']) &&
+             data.active_dataset is string && data.active_dataset.size() <= 64 &&
+             data.seed_version is number && data.seed_version >= 0 &&
+             data.demo_seeded is bool &&
+             data.platform_status in ['operational', 'maintenance'] &&
+             data.points_per_kg is map && data.points_per_kg.size() <= 12 &&
+             data.rounding_mode in ['round', 'floor', 'ceil'] &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidQrToken(data) {
+      return data.keys().hasAll(['station_id', 'created_by', 'is_active', 'created_at']) &&
+             data.keys().hasOnly(['station_id', 'station_code', 'created_by', 'is_active', 'expires_at', 'created_at']) &&
+             isValidId(data.station_id) &&
+             isOptString(data, 'station_code', 24) &&
+             isValidId(data.created_by) &&
+             data.is_active is bool &&
+             isOptTimestamp(data, 'expires_at') &&
+             data.created_at is timestamp;
+    }
+
+    function isValidStaffDirectory(data) {
+      return data.keys().hasAll(['id', 'admin_uids', 'super_admin_uids', 'updated_by', 'updated_at']) &&
+             data.keys().hasOnly(['id', 'admin_uids', 'super_admin_uids', 'updated_by', 'updated_at']) &&
+             isValidId(data.id) &&
+             data.admin_uids is list && data.admin_uids.size() <= 100 &&
+             (data.admin_uids.size() == 0 || data.admin_uids[0] is string) &&
+             data.super_admin_uids is list && data.super_admin_uids.size() <= 50 &&
+             (data.super_admin_uids.size() == 0 || data.super_admin_uids[0] is string) &&
+             isValidId(data.updated_by) &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'recipient_uid', 'actor_uid', 'category', 'type', 'title', 'title_bn', 'message', 'message_bn', 'target_portal', 'target_tab', 'is_read', 'is_demo_seed', 'created_at']) &&
+             data.keys().hasOnly(['id', 'recipient_uid', 'recipient_role', 'actor_uid', 'actor_name', 'category', 'type', 'title', 'title_bn', 'message', 'message_bn', 'target_portal', 'target_tab', 'zone_id', 'related_id', 'related_report_id', 'related_task_id', 'related_record_type', 'related_collection', 'related_document_id', 'is_read', 'is_demo_seed', 'created_at', 'read_at']) &&
+             isValidId(data.id) &&
+             isValidId(data.recipient_uid) &&
+             isOptString(data, 'recipient_role', 40) &&
+             isValidId(data.actor_uid) &&
+             isOptString(data, 'actor_name', 100) &&
+             data.category in [
+               'volunteer_apps', 'contributions', 'rewards', 'governance', 'system', 'announcements',
+               'tasks', 'attendance', 'issues', 'maintenance', 'collection'
+             ] &&
+             data.type in [
+               'volunteer_application_submitted',
+               'volunteer_reapplication_submitted',
+               'volunteer_application_approved',
+               'volunteer_application_rejected',
+               'volunteer_suspended',
+               'contribution_submitted',
+               'contribution_verified_by_volunteer',
+               'contribution_rejected_by_volunteer',
+               'contribution_approved',
+               'contribution_rejected_by_admin',
+               'contribution_returned_for_reverification',
+               'reward_claim_submitted',
+               'reward_claim_approved',
+               'reward_claim_fulfilled',
+               'reward_claim_rejected',
+               'role_changed',
+               'admin_privilege_changed',
+               'super_admin_privilege_changed',
+               'account_suspended',
+               'account_reactivated',
+               'system_config_changed',
+               'announcement_published',
+               'cleaning_task_assigned',
+               'cleaning_task_verified',
+               'cleaning_task_rejected',
+               'attendance_window_opened',
+               'attendance_window_closed',
+               'attendance_corrected',
+               'issue_reported',
+               'issue_assigned',
+               'issue_resolved',
+               'issue_verified',
+               'issue_reopened',
+               'maintenance_task_assigned',
+               'maintenance_task_completed',
+               'maintenance_task_verified',
+               'waste_collection_logged',
+               'waste_collection_verified'
+             ] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.title_bn is string && data.title_bn.size() >= 1 && data.title_bn.size() <= 180 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.message_bn is string && data.message_bn.size() >= 1 && data.message_bn.size() <= 500 &&
+             data.target_portal in ['participant', 'cleaner', 'volunteer', 'admin', 'public'] &&
+             data.target_tab is string && data.target_tab.size() >= 1 && data.target_tab.size() <= 80 &&
+             isOptString(data, 'zone_id', 128) &&
+             isOptString(data, 'related_id', 128) &&
+             isOptString(data, 'related_report_id', 128) &&
+             isOptString(data, 'related_task_id', 128) &&
+             isOptString(data, 'related_record_type', 64) &&
+             isOptString(data, 'related_collection', 64) &&
+             isOptString(data, 'related_document_id', 128) &&
+             data.is_read is bool &&
+             data.is_demo_seed is bool &&
+             data.created_at is timestamp &&
+             isOptTimestamp(data, 'read_at');
+    }
+
+    // --- BAUST Campus Cleaning & Waste Management Entities ---
+    function isValidCampusZone(data) {
+      return data.keys().hasAll(['zone_code', 'name', 'has_floors', 'is_approximate_coords', 'assigned_cleaner_uids', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['zone_code', 'name', 'name_bn', 'description', 'description_bn', 'has_floors', 'latitude', 'longitude', 'is_approximate_coords', 'proposed_cleaner_slots', 'assigned_cleaner_uids', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.zone_code is string && data.zone_code.size() >= 1 && data.zone_code.size() <= 32 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             isOptString(data, 'name_bn', 140) &&
+             isOptString(data, 'description', 400) &&
+             isOptString(data, 'description_bn', 440) &&
+             data.has_floors is bool &&
+             isOptNullableNumber(data, 'latitude') &&
+             isOptNullableNumber(data, 'longitude') &&
+             data.is_approximate_coords is bool &&
+             isOptNumber(data, 'proposed_cleaner_slots') &&
+             data.assigned_cleaner_uids is list && data.assigned_cleaner_uids.size() <= 40 &&
+             data.active is bool &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCampusBuilding(data) {
+      return data.keys().hasAll(['building_code', 'name', 'zone_id', 'floor_count', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['building_code', 'name', 'name_bn', 'zone_id', 'floor_count', 'description', 'latitude', 'longitude', 'is_approximate_coords', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.building_code is string && data.building_code.size() >= 1 && data.building_code.size() <= 32 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             isOptString(data, 'name_bn', 140) &&
+             isValidId(data.zone_id) &&
+             data.floor_count is number && data.floor_count >= 0 && data.floor_count <= 40 &&
+             isOptString(data, 'description', 400) &&
+             isOptNullableNumber(data, 'latitude') &&
+             isOptNullableNumber(data, 'longitude') &&
+             (!('is_approximate_coords' in data) || data.is_approximate_coords is bool) &&
+             data.active is bool &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCampusFloor(data) {
+      return data.keys().hasAll(['floor_code', 'floor_number', 'name', 'zone_id', 'building_id', 'assigned_cleaner_uids', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['floor_code', 'floor_number', 'name', 'name_bn', 'zone_id', 'building_id', 'assigned_cleaner_uids', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.floor_code is string && data.floor_code.size() >= 1 && data.floor_code.size() <= 24 &&
+             data.floor_number is number && data.floor_number >= -5 && data.floor_number <= 50 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             isOptString(data, 'name_bn', 120) &&
+             isValidId(data.zone_id) &&
+             isValidId(data.building_id) &&
+             data.assigned_cleaner_uids is list && data.assigned_cleaner_uids.size() <= 30 &&
+             data.active is bool &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCampusArea(data) {
+      return data.keys().hasAll(['area_code', 'name', 'zone_id', 'assigned_cleaner_uids', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['area_code', 'name', 'name_bn', 'zone_id', 'building_id', 'floor_id', 'description', 'assigned_cleaner_uids', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.area_code is string && data.area_code.size() >= 1 && data.area_code.size() <= 32 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             isOptString(data, 'name_bn', 140) &&
+             isValidId(data.zone_id) &&
+             isOptNullableString(data, 'building_id', 128) &&
+             isOptNullableString(data, 'floor_id', 128) &&
+             isOptString(data, 'description', 400) &&
+             data.assigned_cleaner_uids is list && data.assigned_cleaner_uids.size() <= 30 &&
+             data.active is bool &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidDustbin(data) {
+      return data.keys().hasAll(['bin_code', 'zone_id', 'location_description', 'compartment_mode', 'compartments', 'status', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['bin_code', 'zone_id', 'building_id', 'floor_id', 'area_id', 'location_description', 'location_description_bn', 'compartment_mode', 'compartments', 'status', 'active', 'notes', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.bin_code is string && data.bin_code.size() >= 2 && data.bin_code.size() <= 40 &&
+             isValidId(data.zone_id) &&
+             isOptNullableString(data, 'building_id', 128) &&
+             isOptNullableString(data, 'floor_id', 128) &&
+             isOptNullableString(data, 'area_id', 128) &&
+             data.location_description is string && data.location_description.size() >= 2 && data.location_description.size() <= 200 &&
+             isOptString(data, 'location_description_bn', 220) &&
+             data.compartment_mode in ['single', 'multi'] &&
+             data.compartments is list && data.compartments.size() <= 6 &&
+             data.status in ['active', 'damaged', 'missing', 'under_maintenance', 'inactive'] &&
+             data.active is bool &&
+             isOptString(data, 'notes', 300) &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCampusWasteCategoryDoc(data) {
+      return data.keys().hasAll(['code', 'name', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['code', 'name', 'name_bn', 'description', 'description_bn', 'examples', 'examples_bn', 'handling_note', 'handling_note_bn', 'sort_order', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             isValidCampusWasteCategoryCode(data.code) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             isOptString(data, 'name_bn', 120) &&
+             isOptString(data, 'description', 400) &&
+             isOptString(data, 'description_bn', 440) &&
+             isOptString(data, 'examples', 400) &&
+             isOptString(data, 'examples_bn', 440) &&
+             isOptString(data, 'handling_note', 400) &&
+             isOptString(data, 'handling_note_bn', 440) &&
+             isOptNumber(data, 'sort_order') &&
+             data.active is bool &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCleanerAssignment(data) {
+      return data.keys().hasAll(['zone_id', 'floor_ids', 'area_ids', 'assignment_type', 'collection_verification_duty', 'active', 'start_date', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['slot_label', 'cleaner_uid', 'cleaner_name_snapshot', 'zone_id', 'building_id', 'floor_ids', 'area_ids', 'assignment_type', 'collection_verification_duty', 'active', 'start_date', 'end_date', 'notes', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             isOptString(data, 'slot_label', 140) &&
+             isOptNullableString(data, 'cleaner_uid', 128) &&
+             isOptString(data, 'cleaner_name_snapshot', 100) &&
+             isValidId(data.zone_id) &&
+             isOptNullableString(data, 'building_id', 128) &&
+             data.floor_ids is list && data.floor_ids.size() <= 20 &&
+             data.area_ids is list && data.area_ids.size() <= 30 &&
+             data.assignment_type in ['primary_zone', 'floor_assignment', 'temporary_duty', 'collection_verification_duty'] &&
+             data.collection_verification_duty is bool &&
+             data.active is bool &&
+             data.start_date is string && data.start_date.size() == 10 &&
+             isOptNullableString(data, 'end_date', 10) &&
+             isOptString(data, 'notes', 300) &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCleaningSchedule(data) {
+      return data.keys().hasAll(['code', 'name', 'round_type', 'start_time', 'due_time', 'includes_floor_sweeping', 'applicable_zone_ids', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['code', 'name', 'name_bn', 'round_type', 'description', 'description_bn', 'start_time', 'due_time', 'includes_floor_sweeping', 'checklist_templates', 'checklist_templates_bn', 'applicable_zone_ids', 'days_of_week', 'start_date', 'end_date', 'requires_verification', 'active', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.code is string && data.code.size() >= 2 && data.code.size() <= 40 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             isOptString(data, 'name_bn', 140) &&
+             isValidRoundType(data.round_type) &&
+             isOptString(data, 'description', 400) &&
+             isOptString(data, 'description_bn', 440) &&
+             data.start_time is string && data.start_time.size() == 5 &&
+             data.due_time is string && data.due_time.size() == 5 &&
+             data.includes_floor_sweeping is bool &&
+             isOptList(data, 'checklist_templates', 30) &&
+             isOptList(data, 'checklist_templates_bn', 30) &&
+             data.applicable_zone_ids is list && data.applicable_zone_ids.size() <= 30 &&
+             isOptList(data, 'days_of_week', 7) &&
+             isOptNullableString(data, 'start_date', 10) &&
+             isOptNullableString(data, 'end_date', 10) &&
+             (!('requires_verification' in data) || data.requires_verification is bool) &&
+             data.active is bool &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCleaningTask(data) {
+      return data.keys().hasAll(['title', 'task_category', 'zone_id', 'assigned_cleaner_uid', 'task_date', 'start_time', 'due_time', 'priority', 'status', 'requires_verification', 'checklist', 'created_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['title', 'title_bn', 'description', 'task_category', 'round_type', 'includes_floor_sweeping', 'zone_id', 'building_id', 'floor_ids', 'area_ids', 'bin_ids', 'assigned_cleaner_uid', 'assigned_cleaner_name', 'schedule_id', 'task_date', 'start_time', 'due_time', 'priority', 'status', 'requires_verification', 'checklist', 'completion_notes', 'cancellation_reason', 'verification_notes', 'verification_status', 'created_by', 'completed_by', 'verified_by', 'started_at', 'completed_at', 'verified_at', 'created_at', 'updated_at']) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+             isOptString(data, 'title_bn', 180) &&
+             isOptString(data, 'description', 500) &&
+             data.task_category in ['morning_cleaning', 'midday_cleaning', 'afternoon_cleaning', 'bin_cleaning', 'floor_sweeping', 'litter_collection', 'waste_transfer', 'maintenance', 'garden_maintenance', 'lawn_maintenance', 'tree_trimming', 'inspection', 'other'] &&
+             (!('round_type' in data) || isValidRoundType(data.round_type)) &&
+             (!('includes_floor_sweeping' in data) || data.includes_floor_sweeping is bool) &&
+             isValidId(data.zone_id) &&
+             isOptNullableString(data, 'building_id', 128) &&
+             isOptList(data, 'floor_ids', 20) &&
+             isOptList(data, 'area_ids', 30) &&
+             isOptList(data, 'bin_ids', 40) &&
+             isValidId(data.assigned_cleaner_uid) &&
+             isOptString(data, 'assigned_cleaner_name', 100) &&
+             isOptNullableString(data, 'schedule_id', 128) &&
+             data.task_date is string && data.task_date.size() == 10 &&
+             data.start_time is string && data.start_time.size() == 5 &&
+             data.due_time is string && data.due_time.size() == 5 &&
+             isValidPriority(data.priority) &&
+             data.status in ['scheduled', 'assigned', 'in_progress', 'completed', 'verified', 'rejected_for_correction', 'cancelled'] &&
+             data.requires_verification is bool &&
+             data.checklist is list && data.checklist.size() <= 60 &&
+             isOptString(data, 'completion_notes', 500) &&
+             isOptString(data, 'cancellation_reason', 300) &&
+             isOptString(data, 'verification_notes', 400) &&
+             (!('verification_status' in data) || data.verification_status in ['pending', 'verified', 'rejected']) &&
+             isValidId(data.created_by) &&
+             isOptString(data, 'completed_by', 128) &&
+             isOptString(data, 'verified_by', 128) &&
+             isOptTimestamp(data, 'started_at') &&
+             isOptTimestamp(data, 'completed_at') &&
+             isOptTimestamp(data, 'verified_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidAttendanceWindow(data) {
+      return data.keys().hasAll(['date', 'shift', 'title', 'opening_time', 'closing_time', 'late_threshold', 'status', 'created_by', 'updated_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['date', 'shift', 'title', 'title_bn', 'opening_time', 'closing_time', 'late_threshold', 'applicable_zone_ids', 'applicable_cleaner_uids', 'status', 'created_by', 'updated_by', 'opened_at', 'closed_at', 'created_at', 'updated_at']) &&
+             data.date is string && data.date.size() == 10 &&
+             isValidRoundType(data.shift) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             isOptString(data, 'title_bn', 140) &&
+             data.opening_time is string && data.opening_time.size() == 5 &&
+             data.closing_time is string && data.closing_time.size() == 5 &&
+             data.late_threshold is string && data.late_threshold.size() == 5 &&
+             isOptList(data, 'applicable_zone_ids', 30) &&
+             isOptList(data, 'applicable_cleaner_uids', 100) &&
+             data.status in ['scheduled', 'open', 'closed'] &&
+             isValidId(data.created_by) &&
+             isValidId(data.updated_by) &&
+             isOptTimestamp(data, 'opened_at') &&
+             isOptTimestamp(data, 'closed_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCampusAttendanceRecord(data) {
+      return data.keys().hasAll(['cleaner_uid', 'window_id', 'date', 'shift', 'status', 'correction_history', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['cleaner_uid', 'cleaner_name', 'window_id', 'date', 'shift', 'zone_id', 'status', 'submitted_at', 'notes', 'corrected_by', 'correction_reason', 'correction_history', 'created_at', 'updated_at']) &&
+             isValidId(data.cleaner_uid) &&
+             isOptString(data, 'cleaner_name', 100) &&
+             isValidId(data.window_id) &&
+             data.date is string && data.date.size() == 10 &&
+             isValidRoundType(data.shift) &&
+             isOptString(data, 'zone_id', 128) &&
+             data.status in ['pending', 'present', 'late', 'absent', 'excused'] &&
+             isOptTimestamp(data, 'submitted_at') &&
+             isOptString(data, 'notes', 300) &&
+             isOptString(data, 'corrected_by', 128) &&
+             isOptString(data, 'correction_reason', 400) &&
+             data.correction_history is list && data.correction_history.size() <= 30 &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidIssueReport(data) {
+      return data.keys().hasAll(['zone_id', 'issue_type', 'description', 'is_anonymous', 'priority', 'status', 'assigned_cleaner_uids', 'unassigned_for_admin', 'is_deleted', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['zone_id', 'building_id', 'floor_id', 'area_id', 'bin_id', 'bin_code', 'issue_type', 'description', 'reporter_uid', 'reporter_name', 'is_anonymous', 'priority', 'status', 'assigned_cleaner_uids', 'unassigned_for_admin', 'due_date', 'resolution_notes', 'admin_notes', 'resolved_by', 'resolved_at', 'verified_by', 'verified_at', 'action_history', 'is_deleted', 'created_at', 'updated_at']) &&
+             isValidId(data.zone_id) &&
+             isOptNullableString(data, 'building_id', 128) &&
+             isOptNullableString(data, 'floor_id', 128) &&
+             isOptNullableString(data, 'area_id', 128) &&
+             isOptNullableString(data, 'bin_id', 128) &&
+             isOptNullableString(data, 'bin_code', 40) &&
+             data.issue_type in ['overflowing_bin', 'litter', 'damaged_bin', 'missing_bin', 'cleanliness_issue', 'spill', 'garden_lawn_issue', 'other'] &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 600 &&
+             isOptNullableString(data, 'reporter_uid', 128) &&
+             isOptNullableString(data, 'reporter_name', 100) &&
+             data.is_anonymous is bool &&
+             isValidPriority(data.priority) &&
+             data.status in ['open', 'assigned', 'in_progress', 'resolved', 'verified', 'closed', 'reopened'] &&
+             data.assigned_cleaner_uids is list && data.assigned_cleaner_uids.size() <= 20 &&
+             data.unassigned_for_admin is bool &&
+             isOptNullableString(data, 'due_date', 10) &&
+             isOptString(data, 'resolution_notes', 500) &&
+             isOptString(data, 'admin_notes', 500) &&
+             isOptString(data, 'resolved_by', 128) &&
+             isOptTimestamp(data, 'resolved_at') &&
+             isOptString(data, 'verified_by', 128) &&
+             isOptTimestamp(data, 'verified_at') &&
+             isOptList(data, 'action_history', 30) &&
+             data.is_deleted is bool &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidWasteCollectionRecord(data) {
+      return data.keys().hasAll(['cleaner_uid', 'zone_id', 'date', 'round', 'collection_time', 'waste_category_code', 'unit', 'destination_collection_point', 'submission_status', 'verification_status', 'submitted_by', 'submitted_at', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['cleaner_uid', 'cleaner_name', 'zone_id', 'date', 'round', 'collection_time', 'waste_category_code', 'quantity', 'unit', 'destination_collection_point', 'notes', 'checklist', 'submission_status', 'verification_status', 'submitted_by', 'verified_by', 'verified_by_name', 'verification_notes', 'verifier_assignment_id', 'submitted_at', 'verified_at', 'created_at', 'updated_at']) &&
+             isValidId(data.cleaner_uid) &&
+             isOptString(data, 'cleaner_name', 100) &&
+             isValidId(data.zone_id) &&
+             data.date is string && data.date.size() == 10 &&
+             isValidRoundType(data.round) &&
+             data.collection_time is string && data.collection_time.size() == 5 &&
+             isValidCampusWasteCategoryCode(data.waste_category_code) &&
+             isOptNullableNumber(data, 'quantity') &&
+             (!('quantity' in data) || data.quantity == null || (data.quantity >= 0 && data.quantity <= 100000)) &&
+             data.unit in ['kg', 'bags', 'containers', 'estimated_volume'] &&
+             data.destination_collection_point is string && data.destination_collection_point.size() >= 2 && data.destination_collection_point.size() <= 140 &&
+             isOptString(data, 'notes', 400) &&
+             (!('checklist' in data) || data.checklist is map) &&
+             data.submission_status == 'submitted' &&
+             data.verification_status in ['pending', 'verified', 'flagged'] &&
+             isValidId(data.submitted_by) &&
+             isOptString(data, 'verified_by', 128) &&
+             isOptString(data, 'verified_by_name', 100) &&
+             isOptString(data, 'verification_notes', 300) &&
+             isOptString(data, 'verifier_assignment_id', 128) &&
+             data.submitted_at is timestamp &&
+             isOptTimestamp(data, 'verified_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCollectionPointTransfer(data) {
+      return data.keys().hasAll(['transfer_date', 'waste_category_code', 'quantity', 'unit', 'destination', 'responsible_uid', 'responsible_name', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['transfer_date', 'waste_category_code', 'quantity', 'unit', 'destination', 'transfer_notes', 'responsible_uid', 'responsible_name', 'verified_by', 'verified_at', 'created_at', 'updated_at']) &&
+             data.transfer_date is string && data.transfer_date.size() == 10 &&
+             isValidCampusWasteCategoryCode(data.waste_category_code) &&
+             data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000 &&
+             data.unit in ['kg', 'bags', 'containers', 'estimated_volume'] &&
+             data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 160 &&
+             isOptString(data, 'transfer_notes', 400) &&
+             isValidId(data.responsible_uid) &&
+             data.responsible_name is string && data.responsible_name.size() >= 2 && data.responsible_name.size() <= 100 &&
+             isOptString(data, 'verified_by', 128) &&
+             isOptTimestamp(data, 'verified_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidMaintenanceTask(data) {
+      return data.keys().hasAll(['title', 'task_type', 'zone_id', 'due_date', 'priority', 'instructions', 'requires_authorized_personnel', 'requires_verification', 'status', 'created_by', 'created_at', 'updated_at']) &&
+             data.keys().hasOnly(['title', 'task_type', 'zone_id', 'area_id', 'bin_id', 'assigned_cleaner_uid', 'assigned_cleaner_name', 'due_date', 'priority', 'instructions', 'requires_authorized_personnel', 'requires_verification', 'status', 'completion_notes', 'verification_notes', 'created_by', 'completed_by', 'verified_by', 'started_at', 'completed_at', 'verified_at', 'created_at', 'updated_at']) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+             data.task_type in ['tree_trimming', 'lawn_maintenance', 'garden_maintenance', 'leaf_collection', 'outdoor_litter_collection', 'walkway_cleaning', 'bin_repair', 'bin_replacement', 'missing_bin_investigation', 'drain_water_issue', 'general_campus_maintenance', 'other'] &&
+             isValidId(data.zone_id) &&
+             isOptNullableString(data, 'area_id', 128) &&
+             isOptNullableString(data, 'bin_id', 128) &&
+             isOptNullableString(data, 'assigned_cleaner_uid', 128) &&
+             isOptString(data, 'assigned_cleaner_name', 100) &&
+             data.due_date is string && data.due_date.size() == 10 &&
+             isValidPriority(data.priority) &&
+             data.instructions is string && data.instructions.size() >= 2 && data.instructions.size() <= 600 &&
+             data.requires_authorized_personnel is bool &&
+             data.requires_verification is bool &&
+             data.status in ['scheduled', 'assigned', 'in_progress', 'completed', 'verified', 'rejected_for_correction', 'cancelled', 'requires_authorized_personnel'] &&
+             isOptString(data, 'completion_notes', 500) &&
+             isOptString(data, 'verification_notes', 400) &&
+             isValidId(data.created_by) &&
+             isOptString(data, 'completed_by', 128) &&
+             isOptString(data, 'verified_by', 128) &&
+             isOptTimestamp(data, 'started_at') &&
+             isOptTimestamp(data, 'completed_at') &&
+             isOptTimestamp(data, 'verified_at') &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
+    function isValidCampusSystemSettings(data) {
+      return data.keys().hasAll(['campus_name', 'default_collection_point', 'normal_tasks_require_verification', 'maintenance_tasks_require_verification', 'allow_anonymous_issue_reports', 'campus_initialized', 'updated_by', 'updated_at']) &&
+             data.keys().hasOnly(['id', 'campus_name', 'default_collection_point', 'normal_tasks_require_verification', 'maintenance_tasks_require_verification', 'allow_anonymous_issue_reports', 'campus_initialized', 'initialized_at', 'updated_by', 'updated_at']) &&
+             data.campus_name is string && data.campus_name.size() >= 2 && data.campus_name.size() <= 140 &&
+             data.default_collection_point is string && data.default_collection_point.size() >= 2 && data.default_collection_point.size() <= 140 &&
+             data.normal_tasks_require_verification is bool &&
+             data.maintenance_tasks_require_verification is bool &&
+             data.allow_anonymous_issue_reports is bool &&
+             data.campus_initialized is bool &&
+             isOptTimestamp(data, 'initialized_at') &&
+             isValidId(data.updated_by) &&
+             data.updated_at is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 4: Fortress Collection Rules (Preserved Legacy + BAUST Operational)
+    // -------------------------------------------------------------------------
+
+    // Startup connectivity check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Universities (Public Read, Admin Write)
+    match /universities/{universityId} {
+      allow get: if isValidId(universityId);
+      allow list: if existing().is_active == true || isAdmin();
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(universityId) && isValidUniversity(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(universityId) && isValidUniversity(incoming()) &&
+                       incoming().created_at == existing().created_at && incoming().updated_at == request.time;
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(universityId) && existing().is_demo_seed == true;
+    }
+
+    // Users (PII Isolated: Owner or Admin only; No self-promotion or point minting)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isNotSuspended() && isValidId(uid) && isValidUserProfile(incoming()) &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time && (
+                         (isActiveVerifiedUser() && isSuperAdmin() && incoming().is_demo_seed == true) ||
+                         (isOwner(uid) &&
+                          incoming().uid == request.auth.uid &&
+                          incoming().account_status in ['active', 'pending_verification'] &&
+                          (incoming().account_status == 'pending_verification' || isEmailVerified()) &&
+                          incoming().total_points == 0 &&
+                          incoming().total_verified_weight == 0 &&
+                          (!('approved_contributions_count' in incoming()) || incoming().approved_contributions_count == 0) &&
+                          incoming().is_deleted == false &&
+                          incoming().is_demo_seed == false &&
+                          (incoming().email_verified == false || isEmailVerified()))
+                       );
+      allow update: if isSignedIn() && (isBootstrappedSuperAdmin() || isNotSuspended()) && isValidId(uid) && isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         (isSuperAdmin() && (uid != request.auth.uid || incoming().account_status == existing().account_status)) ||
+                         (isAdmin() &&
+                           incoming().email == existing().email &&
+                           incoming().is_demo_seed == existing().is_demo_seed &&
+                           (incoming().account_status == existing().account_status || (uid != request.auth.uid && !isTargetAdminOrSuperAdmin(uid))) &&
+                           (uid != request.auth.uid || (
+                             incoming().total_points == existing().total_points &&
+                             incoming().total_verified_weight == existing().total_verified_weight &&
+                             incoming().get('approved_contributions_count', 0) == existing().get('approved_contributions_count', 0)
+                           ))) ||
+                         (isOwner(uid) &&
+                           existing().account_status != 'suspended' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['full_name', 'phone', 'department', 'student_id', 'university_id', 'team_id', 'profile_photo_url', 'updated_at'])) ||
+                         (isOwner(uid) && isEmailVerified() &&
+                           existing().account_status == 'pending_verification' &&
+                           existing().email_verified == false &&
+                           incoming().email_verified == true &&
+                           incoming().account_status == 'active' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['email_verified', 'account_status', 'updated_at'])) ||
+                         (isOwner(uid) && isActiveVerifiedUser() &&
+                           existing().account_status != 'suspended' &&
+                           'last_claim_id' in incoming() &&
+                           isValidId(incoming().last_claim_id) &&
+                           incoming().last_claim_id != existing().get('last_claim_id', '') &&
+                           incoming().total_points < existing().total_points &&
+                           incoming().total_points >= 0 &&
+                           existsAfter(/databases/$(database)/documents/rewardClaims/$(incoming().last_claim_id)) &&
+                           existsAfter(/databases/$(database)/documents/rewardLedger/$(incoming().last_claim_id)) &&
+                           getAfter(/databases/$(database)/documents/rewardClaims/$(incoming().last_claim_id)).data.participant_uid == request.auth.uid &&
+                           getAfter(/databases/$(database)/documents/rewardClaims/$(incoming().last_claim_id)).data.points_spent == existing().total_points - incoming().total_points &&
+                           getAfter(/databases/$(database)/documents/rewardLedger/$(incoming().last_claim_id)).data.transaction_type == 'spend' &&
+                           getAfter(/databases/$(database)/documents/rewardLedger/$(incoming().last_claim_id)).data.points == existing().total_points - incoming().total_points &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['total_points', 'last_claim_id', 'updated_at']))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(uid) && existing().is_demo_seed == true;
+    }
+
+    // UserRoles (Super Admin manages admin/super_admin; Admin manages non-admin roles for others; Participant registration initializes ['participant'])
+    match /userRoles/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isNotSuspended() && isValidId(uid) && isValidUserRole(incoming()) &&
+                       incoming().uid == uid &&
+                       incoming().assigned_by == request.auth.uid &&
+                       incoming().updated_at == request.time && (
+                         isSuperAdmin() ||
+                         (isAdmin() && uid != request.auth.uid && !incoming().roles.hasAny(['admin', 'super_admin'])) ||
+                         (uid == request.auth.uid &&
+                          incoming().roles.size() == 1 &&
+                          incoming().roles[0] == 'participant' &&
+                          incoming().assigned_station_ids.size() == 0 &&
+                          incoming().assigned_zones.size() == 0)
+                       );
+      allow update: if isActiveVerifiedUser() && isValidId(uid) && isValidUserRole(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().assigned_by == request.auth.uid &&
+                       incoming().updated_at == request.time && (
+                         isSuperAdmin() ||
+                         (isAdmin() &&
+                           uid != request.auth.uid &&
+                           !existing().roles.hasAny(['admin', 'super_admin']) &&
+                           !incoming().roles.hasAny(['admin', 'super_admin']))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // Legacy Preserved Collections
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId);
+      allow list: if existing().is_deleted == false || isAdmin();
+      allow create: if isActiveVerifiedUser() && isValidId(teamId) && isValidTeam(incoming()) &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time && (
+                         (isSuperAdmin() && incoming().is_demo_seed == true) ||
+                         (incoming().is_demo_seed == false &&
+                          incoming().leader_uid == request.auth.uid &&
+                          request.auth.uid in incoming().member_uids &&
+                          incoming().total_points == 0 &&
+                          incoming().total_verified_weight == 0 &&
+                          (!('approved_contributions_count' in incoming()) || incoming().approved_contributions_count == 0) &&
+                          incoming().is_deleted == false)
+                       );
+      allow update: if isActiveVerifiedUser() && isValidId(teamId) && isValidTeam(incoming()) &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isSuperAdmin() ||
+                         (isAdmin() && incoming().is_demo_seed == existing().is_demo_seed) ||
+                         (existing().leader_uid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'member_uids', 'updated_at'])) ||
+                         (!(request.auth.uid in existing().member_uids) &&
+                          request.auth.uid in incoming().member_uids &&
+                          incoming().member_uids.size() == existing().member_uids.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['member_uids', 'updated_at'])) ||
+                         (request.auth.uid in existing().member_uids &&
+                          existing().leader_uid != request.auth.uid &&
+                          !(request.auth.uid in incoming().member_uids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['member_uids', 'updated_at']))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(teamId) && existing().is_demo_seed == true;
+    }
+
+    match /stations/{stationId} {
+      allow get: if isValidId(stationId);
+      allow list: if existing().is_deleted == false || isAdmin();
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(stationId) && isValidStation(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isValidId(stationId) && isValidStation(incoming()) &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isWasteManager() && incoming().diff(existing()).affectedKeys().hasOnly(['operating_status', 'accepted_categories', 'updated_at']))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(stationId) && existing().is_demo_seed == true;
+    }
+
+    match /contributions/{contributionId} {
+      allow get: if isValidId(contributionId) && (
+        isAdmin() ||
+        isWasteManager() ||
+        (isSignedIn() && existing().participant_uid == request.auth.uid) ||
+        (isSignedIn() && existing().get('verified_by', '') == request.auth.uid) ||
+        isVolunteerForStation(existing().station_id)
+      );
+      allow list: if isSignedIn() && (
+        existing().participant_uid == request.auth.uid ||
+        existing().get('verified_by', '') == request.auth.uid ||
+        isVolunteerForStation(existing().station_id) ||
+        isWasteManager() ||
+        isAdmin()
+      );
+      allow create: if isActiveVerifiedUser() && isValidId(contributionId) && isValidContribution(incoming()) &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time && (
+                         (isSuperAdmin() && incoming().is_demo_seed == true) ||
+                         (incoming().participant_uid == request.auth.uid &&
+                          incoming().is_demo_seed == false &&
+                          incoming().is_deleted == false &&
+                          incoming().submission_status == 'submitted' &&
+                          incoming().verification_status == 'pending' &&
+                          incoming().get('status', 'pending_volunteer_verification') == 'pending_volunteer_verification' &&
+                          incoming().verified_weight == 0 &&
+                          incoming().points_awarded == 0 &&
+                          !( 'verified_by' in incoming() ) &&
+                          !( 'approved_by' in incoming() ) &&
+                          !( 'rejected_by' in incoming() ) &&
+                          exists(/databases/$(database)/documents/stations/$(incoming().station_id))) ||
+                         (isVolunteerForStation(incoming().station_id) &&
+                          incoming().participant_uid != request.auth.uid &&
+                          incoming().is_demo_seed == false &&
+                          incoming().is_deleted == false &&
+                          incoming().submission_status == 'submitted' &&
+                          incoming().verification_status == 'pending' &&
+                          incoming().get('status', '') == 'pending_admin_review' &&
+                          incoming().verified_by == request.auth.uid &&
+                          incoming().verified_at == request.time &&
+                          incoming().verified_weight > 0 &&
+                          incoming().points_awarded == 0 &&
+                          !( 'approved_by' in incoming() ) &&
+                          !( 'approved_at' in incoming() ) &&
+                          !( 'rejected_by' in incoming() ) &&
+                          exists(/databases/$(database)/documents/stations/$(incoming().station_id)) &&
+                          exists(/databases/$(database)/documents/users/$(incoming().participant_uid)))
+                       );
+      allow update: if isActiveVerifiedUser() && isValidId(contributionId) && isValidContribution(incoming()) &&
+                       incoming().participant_uid == existing().participant_uid &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isSuperAdmin() ||
+                         (isAdmin() &&
+                          existing().participant_uid != request.auth.uid &&
+                          (
+                            (existing().get('status', '') != 'approved' && existing().verification_status != 'verified') ||
+                            (incoming().points_awarded == existing().points_awarded &&
+                             incoming().verification_status == existing().verification_status &&
+                             incoming().get('status', '') == existing().get('status', '') &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['is_deleted', 'submission_status', 'deleted_at', 'deleted_by', 'deletion_reason', 'updated_at']))
+                          )) ||
+                         (existing().participant_uid == request.auth.uid &&
+                          existing().verification_status == 'pending' &&
+                          existing().get('status', 'pending_volunteer_verification') == 'pending_volunteer_verification' &&
+                          incoming().verification_status == 'pending' &&
+                          incoming().get('status', 'pending_volunteer_verification') == 'pending_volunteer_verification' &&
+                          incoming().points_awarded == 0 &&
+                          incoming().verified_weight == 0 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['submission_status', 'is_deleted', 'deleted_at', 'deleted_by', 'deletion_reason', 'updated_at'])) ||
+                         (isVolunteerForStation(existing().station_id) &&
+                          existing().participant_uid != request.auth.uid &&
+                          existing().is_deleted == false &&
+                          existing().submission_status == 'submitted' &&
+                          existing().verification_status in ['pending', 'flagged'] &&
+                          existing().get('status', 'pending_volunteer_verification') in ['pending_volunteer_verification', 'returned_for_reverification'] &&
+                          incoming().verified_by == request.auth.uid &&
+                          incoming().verified_at == request.time &&
+                          incoming().points_awarded == 0 &&
+                          !( 'approved_by' in incoming() ) &&
+                          !( 'approved_at' in incoming() ) &&
+                          ((incoming().get('status', '') == 'pending_admin_review' &&
+                            incoming().verification_status == 'pending' &&
+                            incoming().verified_weight > 0) ||
+                           (incoming().get('status', '') == 'rejected_by_volunteer' &&
+                            incoming().verification_status == 'rejected' &&
+                            incoming().verified_weight == 0 &&
+                            incoming().get('rejection_reason', '').size() >= 3)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['waste_category', 'verified_category', 'verified_weight', 'verification_status', 'status', 'verified_by', 'verified_by_name', 'verification_notes', 'verified_at', 'rejection_reason', 'action_history', 'updated_at']))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(contributionId) && existing().is_demo_seed == true;
+    }
+
+    // Cleaners / Volunteers Onboarding & Roster
+    match /volunteers/{volunteerId} {
+      allow get: if isValidId(volunteerId) && (isOwner(volunteerId) || (resource != null && isOwner(existing().uid)) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isNotSuspended() && isValidId(volunteerId) && isValidVolunteer(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time && (
+                         (isActiveVerifiedUser() && isSuperAdmin() && incoming().is_demo_seed == true) ||
+                         (volunteerId == request.auth.uid &&
+                          incoming().uid == request.auth.uid &&
+                          incoming().volunteer_status == 'pending' &&
+                          incoming().assigned_station_ids.size() == 0 &&
+                          incoming().assigned_zones.size() == 0 &&
+                          !( 'reviewed_by' in incoming() ) &&
+                          !( 'reviewed_at' in incoming() ) &&
+                          incoming().is_deleted == false &&
+                          incoming().is_demo_seed == false)
+                       );
+      allow update: if isSignedIn() && isNotSuspended() && isValidId(volunteerId) && isValidVolunteer(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         (isActiveVerifiedUser() && isAdmin() &&
+                           ((incoming().is_demo_seed == true && existing().is_demo_seed == true) ||
+                            (incoming().reviewed_by == request.auth.uid &&
+                             incoming().reviewed_at == request.time))) ||
+                         (isOwner(existing().uid) &&
+                           incoming().volunteer_status == existing().volunteer_status &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['display_name', 'availability', 'motivation', 'phone', 'updated_at'])) ||
+                         (isOwner(existing().uid) &&
+                           existing().volunteer_status == 'rejected' &&
+                           incoming().volunteer_status == 'pending' &&
+                           incoming().assigned_station_ids.size() == 0 &&
+                           incoming().assigned_zones.size() == 0 &&
+                           (!('review_history' in existing()) || incoming().get('review_history', []).size() >= existing().review_history.size()) &&
+                           incoming().is_deleted == false &&
+                           incoming().is_demo_seed == false &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'display_name',
+                             'email',
+                             'university_id',
+                             'department',
+                             'student_id',
+                             'phone',
+                             'motivation',
+                             'preferred_station_id',
+                             'assigned_station_ids',
+                             'assigned_zones',
+                             'availability',
+                             'volunteer_status',
+                             'rejection_reason',
+                             'review_history',
+                             'is_deleted',
+                             'updated_at'
+                           ]))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(volunteerId) && existing().is_demo_seed == true;
+    }
+
+    match /shifts/{shiftId} {
+      allow get: if isValidId(shiftId) && (isVolunteer() || isCleaner() || isAdmin());
+      allow list: if isVolunteer() || isCleaner() || isAdmin();
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(shiftId) && isValidShift(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(shiftId) && isValidShift(incoming()) &&
+                       incoming().created_at == existing().created_at && incoming().updated_at == request.time;
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(shiftId) && existing().is_demo_seed == true;
+    }
+
+    match /attendance/{attendanceId} {
+      allow get: if isValidId(attendanceId) && (isOwner(existing().volunteer_uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().volunteer_uid == request.auth.uid || isAdmin());
+      allow create: if isActiveVerifiedUser() && isValidId(attendanceId) && isValidAttendance(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isVolunteerForStation(incoming().station_id) && incoming().volunteer_uid == request.auth.uid && incoming().recorded_by == request.auth.uid)
+                       );
+      allow update: if isActiveVerifiedUser() && isValidId(attendanceId) && isValidAttendance(incoming()) &&
+                       incoming().volunteer_uid == existing().volunteer_uid &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isOwner(existing().volunteer_uid) && isVolunteerForStation(existing().station_id) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['check_out', 'attendance_status', 'updated_at']))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(attendanceId) && existing().is_demo_seed == true;
+    }
+
+    match /rewardCatalog/{rewardId} {
+      allow get: if isValidId(rewardId);
+      allow list: if existing().is_deleted == false || isAdmin();
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(rewardId) && isValidRewardCatalogItem(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isValidId(rewardId) && isValidRewardCatalogItem(incoming()) &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (existing().is_active == true &&
+                          existing().is_deleted == false &&
+                          incoming().available_quantity == existing().available_quantity - 1 &&
+                          incoming().available_quantity >= 0 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['available_quantity', 'updated_at']))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(rewardId) && existing().is_demo_seed == true;
+    }
+
+    match /rewardClaims/{claimId} {
+      allow get: if isValidId(claimId) && (isOwner(existing().participant_uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().participant_uid == request.auth.uid || isAdmin());
+      allow create: if isActiveVerifiedUser() && isValidId(claimId) && isValidRewardClaim(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time && (
+                         (isSuperAdmin() && incoming().is_demo_seed == true) ||
+                         (incoming().participant_uid == request.auth.uid &&
+                          incoming().is_demo_seed == false &&
+                          incoming().claim_status == 'pending' &&
+                          get(/databases/$(database)/documents/rewardCatalog/$(incoming().reward_id)).data.is_active == true &&
+                          get(/databases/$(database)/documents/rewardCatalog/$(incoming().reward_id)).data.is_deleted == false &&
+                          get(/databases/$(database)/documents/rewardCatalog/$(incoming().reward_id)).data.available_quantity >= 1 &&
+                          incoming().points_spent == get(/databases/$(database)/documents/rewardCatalog/$(incoming().reward_id)).data.points_required &&
+                          getAfter(/databases/$(database)/documents/rewardCatalog/$(incoming().reward_id)).data.available_quantity == get(/databases/$(database)/documents/rewardCatalog/$(incoming().reward_id)).data.available_quantity - 1 &&
+                          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.account_status != 'suspended' &&
+                          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.total_points >= incoming().points_spent &&
+                          getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.total_points == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.total_points - incoming().points_spent &&
+                          getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.last_claim_id == claimId &&
+                          existsAfter(/databases/$(database)/documents/rewardLedger/$(claimId)) &&
+                          getAfter(/databases/$(database)/documents/rewardLedger/$(claimId)).data.points == incoming().points_spent)
+                       );
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(claimId) && isValidRewardClaim(incoming()) &&
+                       incoming().participant_uid == existing().participant_uid &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time;
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(claimId) && existing().is_demo_seed == true;
+    }
+
+    match /rewardLedger/{ledgerId} {
+      allow get: if isValidId(ledgerId) && (isOwner(existing().participant_uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().participant_uid == request.auth.uid || isAdmin());
+      allow create: if isActiveVerifiedUser() && isValidId(ledgerId) && isValidRewardLedger(incoming()) &&
+                       !exists(/databases/$(database)/documents/rewardLedger/$(ledgerId)) && (
+                         isSuperAdmin() ||
+                         (isAdmin() &&
+                          incoming().is_demo_seed == false &&
+                          incoming().transaction_type == 'earn' &&
+                          incoming().reference_type == 'contribution' &&
+                          ledgerId == incoming().reference_id &&
+                          incoming().approved_by == request.auth.uid &&
+                          incoming().created_at == request.time &&
+                          existsAfter(/databases/$(database)/documents/contributions/$(ledgerId)) &&
+                          getAfter(/databases/$(database)/documents/contributions/$(ledgerId)).data.status == 'approved' &&
+                          getAfter(/databases/$(database)/documents/contributions/$(ledgerId)).data.points_awarded == incoming().points &&
+                          getAfter(/databases/$(database)/documents/contributions/$(ledgerId)).data.participant_uid == incoming().participant_uid) ||
+                         (isAdmin() &&
+                          incoming().transaction_type == 'refund' &&
+                          incoming().reference_type == 'reward_claim' &&
+                          incoming().created_at == request.time) ||
+                         (incoming().created_at == request.time &&
+                          incoming().transaction_type == 'spend' &&
+                          incoming().reference_type == 'reward_claim' &&
+                          ledgerId == incoming().reference_id &&
+                          incoming().participant_uid == request.auth.uid &&
+                          existsAfter(/databases/$(database)/documents/rewardClaims/$(ledgerId)))
+                       );
+      allow update: if false;
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(ledgerId) && existing().is_demo_seed == true;
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && ((existing().status == 'published' && existing().is_deleted == false) || isAdmin());
+      allow list: if (existing().status == 'published' && existing().is_deleted == false) || isAdmin();
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) &&
+                       incoming().created_at == existing().created_at && incoming().updated_at == request.time;
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(announcementId) && existing().is_demo_seed == true;
+    }
+
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isOwner(existing().created_by) || isAdmin());
+      allow list: if isSignedIn() && (existing().created_by == request.auth.uid || isAdmin());
+      allow create: if isActiveVerifiedUser() && isValidId(ticketId) && isValidTicket(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time && (
+                         (isSuperAdmin() && incoming().is_demo_seed == true) ||
+                         (incoming().created_by == request.auth.uid && incoming().status == 'open' && incoming().is_deleted == false && incoming().is_demo_seed == false)
+                       );
+      allow update: if isActiveVerifiedUser() && isValidId(ticketId) && isValidTicket(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isOwner(existing().created_by) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'is_deleted', 'updated_at']))
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(ticketId) && existing().is_demo_seed == true;
+    }
+
+    match /incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && (isOwner(existing().reported_by) || isVolunteer() || isCleaner() || isWasteManager() || isAdmin());
+      allow list: if isSignedIn() && (existing().reported_by == request.auth.uid || isVolunteer() || isCleaner() || isWasteManager() || isAdmin());
+      allow create: if isActiveVerifiedUser() && isValidId(incidentId) && isValidIncident(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time && (
+                         (isSuperAdmin() && incoming().is_demo_seed == true) ||
+                         ((isVolunteer() || isCleaner() || isWasteManager() || isAdmin()) && incoming().reported_by == request.auth.uid && incoming().status == 'open' && incoming().is_deleted == false && incoming().is_demo_seed == false)
+                       );
+      allow update: if isActiveVerifiedUser() && isValidId(incidentId) && isValidIncident(incoming()) &&
+                       incoming().reported_by == existing().reported_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() || isWasteManager()
+                       );
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(incidentId) && existing().is_demo_seed == true;
+    }
+
+    match /inventory/{inventoryId} {
+      allow get: if isValidId(inventoryId) && (isVolunteer() || isCleaner() || isWasteManager() || isAdmin());
+      allow list: if isVolunteer() || isCleaner() || isWasteManager() || isAdmin();
+      allow create: if isActiveVerifiedUser() && isValidId(inventoryId) && isValidInventory(incoming()) &&
+                       incoming().updated_at == request.time &&
+                       (isSuperAdmin() || isWasteManager() || (isAdmin() && incoming().is_demo_seed == false));
+      allow update: if isActiveVerifiedUser() && isValidId(inventoryId) && isValidInventory(incoming()) &&
+                       incoming().updated_at == request.time &&
+                       (isSuperAdmin() || isWasteManager() || isAdmin());
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(inventoryId) && existing().is_demo_seed == true;
+    }
+
+    match /handovers/{handoverId} {
+      allow get: if isValidId(handoverId) && (isWasteManager() || isAdmin());
+      allow list: if isWasteManager() || isAdmin();
+      allow create: if isActiveVerifiedUser() && isWasteManager() && isValidId(handoverId) && isValidHandover(incoming()) &&
+                       incoming().created_at == request.time && incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isWasteManager() && isValidId(handoverId) && isValidHandover(incoming()) &&
+                       incoming().created_at == existing().created_at && incoming().updated_at == request.time;
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(handoverId) && existing().is_demo_seed == true;
+    }
+
+    // Audit Logs (Append-only, Admin/Super Admin Read Only)
+    match /auditLogs/{auditId} {
+      allow get, list: if isAdmin();
+      allow create: if isActiveVerifiedUser() && isValidId(auditId) && isValidAuditLog(incoming()) &&
+                       incoming().actor_uid == request.auth.uid &&
+                       incoming().timestamp == request.time;
+      allow update, delete: if false;
+    }
+
+    match /publicLeaderboard/{entryId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && isValidId(entryId) && isValidLeaderboardEntry(incoming()) &&
+                       incoming().updated_at == request.time &&
+                       (isSuperAdmin() || (isAdmin() && incoming().is_demo_seed == false));
+      allow update: if isActiveVerifiedUser() && isValidId(entryId) && isValidLeaderboardEntry(incoming()) &&
+                       incoming().updated_at == request.time &&
+                       (isSuperAdmin() || (isAdmin() && incoming().is_demo_seed == existing().is_demo_seed));
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(entryId) && existing().is_demo_seed == true;
+    }
+
+    match /publicStats/{statId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && statId == 'global' && isValidPublicStats(incoming()) &&
+                       incoming().updated_at == request.time && isSuperAdmin();
+      allow update: if isActiveVerifiedUser() && statId == 'global' && isValidPublicStats(incoming()) &&
+                       incoming().updated_at == request.time && (
+                         isSuperAdmin() ||
+                         (isAdmin() && !incoming().diff(existing()).affectedKeys().hasAny([
+                           'demo_participants',
+                           'demo_volunteers',
+                           'demo_verified_weight',
+                           'demo_contributions',
+                           'demo_points_awarded',
+                           'demo_recycled_weight'
+                         ])) ||
+                         (isWasteManager() &&
+                           incoming().total_recycled_weight > existing().total_recycled_weight &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['total_recycled_weight', 'updated_at'])) ||
+                         (incoming().total_contributions == existing().total_contributions + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['total_contributions', 'updated_at']))
+                       );
+      allow delete: if false;
+    }
+
+    match /system/{configId} {
+      allow get, list: if true;
+      allow create, update: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(configId) && isValidSystemConfig(incoming()) &&
+                               incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    match /qrTokens/{tokenId} {
+      allow get, list: if isVolunteer() || isCleaner() || isAdmin();
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(tokenId) && isValidQrToken(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().is_active == true &&
+                       exists(/databases/$(database)/documents/stations/$(incoming().station_id)) &&
+                       (!('expires_at' in incoming()) || incoming().expires_at > request.time);
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(tokenId) && isValidQrToken(incoming()) &&
+                       incoming().station_id == existing().station_id &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at;
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(tokenId);
+    }
+
+    match /staffDirectory/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if false;
+      allow create, update: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(docId) && isValidStaffDirectory(incoming()) &&
+                               incoming().id == docId &&
+                               incoming().updated_by == request.auth.uid &&
+                               incoming().updated_at == request.time;
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(docId);
+    }
+
+    // -------------------------------------------------------------------------
+    // BAUST Campus Cleaning & Waste Management Collections
+    // -------------------------------------------------------------------------
+
+    // Campus Zones (Non-PII Public Read; Admin Write)
+    match /zones/{zoneId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(zoneId) && isValidCampusZone(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(zoneId) && isValidCampusZone(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Campus Buildings (Non-PII Public Read; Admin Write)
+    match /buildings/{buildingId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(buildingId) && isValidCampusBuilding(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(buildingId) && isValidCampusBuilding(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Building Floors (Non-PII Public Read; Admin Write)
+    match /floors/{floorId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(floorId) && isValidCampusFloor(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(floorId) && isValidCampusFloor(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Campus Areas (Non-PII Public Read; Admin Write)
+    match /areas/{areaId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(areaId) && isValidCampusArea(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(areaId) && isValidCampusArea(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Dustbins (Non-PII Public Read; Admin Write; Assigned Cleaner may flag damaged/missing status if needed via issue or maintenance)
+    match /dustbins/{binId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(binId) && isValidDustbin(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(binId) && isValidDustbin(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Campus Waste Categories (3 BAUST categories — Public Read; Admin Write)
+    match /wasteCategories/{catId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(catId) && isValidCampusWasteCategoryDoc(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(catId) && isValidCampusWasteCategoryDoc(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Cleaner Assignments (Admin Read/Write; Cleaners read own active/historical assignments only; Zero get()/exists() in allow list)
+    match /cleanerAssignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && (isAdmin() || (isSignedIn() && existing().cleaner_uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().cleaner_uid == request.auth.uid);
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(assignmentId) && isValidCleanerAssignment(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time &&
+                       exists(/databases/$(database)/documents/zones/$(incoming().zone_id));
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(assignmentId) && isValidCleanerAssignment(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time &&
+                       exists(/databases/$(database)/documents/zones/$(incoming().zone_id));
+      allow delete: if false;
+    }
+
+    // Cleaning Schedules (Public/Signed-In Read for public guide overview or Cleaner/Admin Read; Admin Write)
+    match /cleaningSchedules/{scheduleId} {
+      allow get, list: if true;
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(scheduleId) && isValidCleaningSchedule(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(scheduleId) && isValidCleaningSchedule(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Cleaning Tasks (Admin full management; Cleaners read & execute own assigned tasks only)
+    match /cleaningTasks/{taskId} {
+      allow get: if isValidId(taskId) && (isAdmin() || (isSignedIn() && existing().assigned_cleaner_uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().assigned_cleaner_uid == request.auth.uid);
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(taskId) && isValidCleaningTask(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time &&
+                       exists(/databases/$(database)/documents/zones/$(incoming().zone_id));
+      allow update: if isActiveVerifiedUser() && isValidId(taskId) && isValidCleaningTask(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isCleaner() &&
+                          existing().assigned_cleaner_uid == request.auth.uid &&
+                          existing().status in ['scheduled', 'assigned', 'in_progress', 'rejected_for_correction'] &&
+                          incoming().status in ['in_progress', 'completed'] &&
+                          incoming().assigned_cleaner_uid == existing().assigned_cleaner_uid &&
+                          incoming().zone_id == existing().zone_id &&
+                          incoming().task_date == existing().task_date &&
+                          incoming().requires_verification == existing().requires_verification &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checklist', 'completion_notes', 'completed_by', 'started_at', 'completed_at', 'updated_at']))
+                       );
+      allow delete: if false;
+    }
+
+    // Attendance Windows (Cleaners & Admins Read; Admin Create/Open/Close)
+    match /attendanceWindows/{windowId} {
+      allow get: if isValidId(windowId) && (isCleaner() || isAdmin());
+      allow list: if isCleaner() || isAdmin();
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(windowId) && isValidAttendanceWindow(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time;
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(windowId) && isValidAttendanceWindow(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_by == request.auth.uid &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Attendance Records (Deterministic att_{windowId}_{uid}; Cleaner creates ONLY while window is open and cannot self-correct; Admin corrects with mandatory reason & audit history)
+    match /attendanceRecords/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || (isSignedIn() && existing().cleaner_uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().cleaner_uid == request.auth.uid);
+      allow create: if isActiveVerifiedUser() && isValidId(recordId) && isValidCampusAttendanceRecord(incoming()) &&
+                       !exists(/databases/$(database)/documents/attendanceRecords/$(recordId)) &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isCleaner() &&
+                          recordId == 'att_' + incoming().window_id + '_' + request.auth.uid &&
+                          incoming().cleaner_uid == request.auth.uid &&
+                          incoming().status in ['present', 'late'] &&
+                          incoming().submitted_at == request.time &&
+                          incoming().correction_history.size() == 0 &&
+                          !('corrected_by' in incoming()) &&
+                          !('correction_reason' in incoming()) &&
+                          exists(/databases/$(database)/documents/attendanceWindows/$(incoming().window_id)) &&
+                          get(/databases/$(database)/documents/attendanceWindows/$(incoming().window_id)).data.status == 'open')
+                       );
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(recordId) && isValidCampusAttendanceRecord(incoming()) &&
+                       incoming().cleaner_uid == existing().cleaner_uid &&
+                       incoming().window_id == existing().window_id &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time &&
+                       incoming().corrected_by == request.auth.uid &&
+                       incoming().get('correction_reason', '').size() >= 3 &&
+                       incoming().correction_history.size() > existing().correction_history.size();
+      allow delete: if false;
+    }
+
+    // Issue Reports (Scoped Privacy: Reporter sees own reports; Assigned Cleaners see assigned reports; Admin sees all; Optional anonymous create when systemSettings permits)
+    match /issueReports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        isAdmin() ||
+        (isSignedIn() && (existing().get('reporter_uid', '') == request.auth.uid || request.auth.uid in existing().assigned_cleaner_uids))
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          existing().reporter_uid == request.auth.uid ||
+          request.auth.uid in existing().assigned_cleaner_uids
+        )
+      );
+      allow create: if isValidId(reportId) && isValidIssueReport(incoming()) &&
+                       incoming().is_deleted == false &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time &&
+                       !('resolved_by' in incoming()) &&
+                       !('verified_by' in incoming()) &&
+                       exists(/databases/$(database)/documents/zones/$(incoming().zone_id)) && (
+                         (isActiveVerifiedUser() && isAdmin()) ||
+                         (isActiveVerifiedUser() &&
+                          incoming().is_anonymous == false &&
+                          incoming().get('reporter_uid', '') == request.auth.uid &&
+                          incoming().priority == 'medium' &&
+                          incoming().status in ['open', 'assigned']) ||
+                         (!isSignedIn() &&
+                          incoming().is_anonymous == true &&
+                          incoming().get('reporter_uid', null) == null &&
+                          incoming().priority == 'medium' &&
+                          incoming().status == 'open' &&
+                          incoming().assigned_cleaner_uids.size() == 0 &&
+                          incoming().unassigned_for_admin == true &&
+                          exists(/databases/$(database)/documents/systemSettings/campus) &&
+                          get(/databases/$(database)/documents/systemSettings/campus).data.allow_anonymous_issue_reports == true)
+                       );
+      allow update: if isActiveVerifiedUser() && isValidId(reportId) && isValidIssueReport(incoming()) &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isCleaner() &&
+                          request.auth.uid in existing().assigned_cleaner_uids &&
+                          existing().is_deleted == false &&
+                          existing().status in ['open', 'assigned', 'in_progress', 'reopened'] &&
+                          incoming().status in ['in_progress', 'resolved'] &&
+                          incoming().assigned_cleaner_uids == existing().assigned_cleaner_uids &&
+                          incoming().zone_id == existing().zone_id &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolution_notes', 'resolved_by', 'resolved_at', 'action_history', 'updated_at']))
+                       );
+      allow delete: if false;
+    }
+
+    // Waste Collection Records (Stage 1: Cleaner logs for assigned zone; Verification Duty Cleaner or Admin verifies; No self-verification)
+    match /wasteCollectionRecords/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || isCleaner() || (isSignedIn() && existing().cleaner_uid == request.auth.uid));
+      allow list: if isAdmin() || isCleaner() || (isSignedIn() && existing().cleaner_uid == request.auth.uid);
+      allow create: if isActiveVerifiedUser() && isValidId(recordId) && isValidWasteCollectionRecord(incoming()) &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time &&
+                       incoming().submitted_at == request.time &&
+                       exists(/databases/$(database)/documents/zones/$(incoming().zone_id)) && (
+                         isAdmin() ||
+                         (isCleaner() &&
+                          incoming().cleaner_uid == request.auth.uid &&
+                          incoming().submitted_by == request.auth.uid &&
+                          incoming().submission_status == 'submitted' &&
+                          incoming().verification_status == 'pending' &&
+                          !('verified_by' in incoming()))
+                       );
+      allow update: if isActiveVerifiedUser() && isValidId(recordId) && isValidWasteCollectionRecord(incoming()) &&
+                       incoming().cleaner_uid == existing().cleaner_uid &&
+                       incoming().submitted_by == existing().submitted_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isCleaner() &&
+                          existing().cleaner_uid != request.auth.uid &&
+                          existing().verification_status == 'pending' &&
+                          incoming().verification_status in ['verified', 'flagged'] &&
+                          incoming().verified_by == request.auth.uid &&
+                          incoming().verified_at == request.time &&
+                          'verifier_assignment_id' in incoming() &&
+                          isValidId(incoming().verifier_assignment_id) &&
+                          exists(/databases/$(database)/documents/cleanerAssignments/$(incoming().verifier_assignment_id)) &&
+                          get(/databases/$(database)/documents/cleanerAssignments/$(incoming().verifier_assignment_id)).data.cleaner_uid == request.auth.uid &&
+                          get(/databases/$(database)/documents/cleanerAssignments/$(incoming().verifier_assignment_id)).data.active == true &&
+                          get(/databases/$(database)/documents/cleanerAssignments/$(incoming().verifier_assignment_id)).data.collection_verification_duty == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['verification_status', 'verified_by', 'verified_by_name', 'verification_notes', 'verifier_assignment_id', 'verified_at', 'updated_at']))
+                       );
+      allow delete: if false;
+    }
+
+    // Collection Point Transfers (Stage 2: Admin or Verification-Duty Cleaner logs collection-point disposal transfers)
+    match /collectionPointTransfers/{transferId} {
+      allow get: if isValidId(transferId) && (isAdmin() || (isSignedIn() && existing().responsible_uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().responsible_uid == request.auth.uid);
+      allow create: if isActiveVerifiedUser() && isValidId(transferId) && isValidCollectionPointTransfer(incoming()) &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isCleaner() && incoming().responsible_uid == request.auth.uid)
+                       );
+      allow update: if isActiveVerifiedUser() && isAdmin() && isValidId(transferId) && isValidCollectionPointTransfer(incoming()) &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Campus Maintenance Tasks (Garden, Lawn, Tree Trimming, Bin Repair — Admin creates/verifies; Assigned Cleaner executes if authorized)
+    match /maintenanceTasks/{taskId} {
+      allow get: if isValidId(taskId) && (isAdmin() || (isSignedIn() && existing().get('assigned_cleaner_uid', '') == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().assigned_cleaner_uid == request.auth.uid);
+      allow create: if isActiveVerifiedUser() && isAdmin() && isValidId(taskId) && isValidMaintenanceTask(incoming()) &&
+                       incoming().created_by == request.auth.uid &&
+                       incoming().created_at == request.time &&
+                       incoming().updated_at == request.time &&
+                       exists(/databases/$(database)/documents/zones/$(incoming().zone_id));
+      allow update: if isActiveVerifiedUser() && isValidId(taskId) && isValidMaintenanceTask(incoming()) &&
+                       incoming().created_by == existing().created_by &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().updated_at == request.time && (
+                         isAdmin() ||
+                         (isCleaner() &&
+                          existing().get('assigned_cleaner_uid', '') == request.auth.uid &&
+                          existing().status in ['scheduled', 'assigned', 'in_progress', 'rejected_for_correction'] &&
+                          incoming().status in ['in_progress', 'completed'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completion_notes', 'completed_by', 'started_at', 'completed_at', 'updated_at']))
+                       );
+      allow delete: if false;
+    }
+
+    // Campus System Settings (Public Read for anonymous issue toggle & campus guide settings; Admin Write)
+    match /systemSettings/{settingId} {
+      allow get, list: if true;
+      allow create, update: if isActiveVerifiedUser() && isAdmin() && isValidId(settingId) && isValidCampusSystemSettings(incoming()) &&
+                               incoming().updated_by == request.auth.uid &&
+                               incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Notifications (Strict Recipient-Scoped Read; Zero get()/exists() in allow list)
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && existing().recipient_uid == request.auth.uid;
+      allow list: if isSignedIn() && existing().recipient_uid == request.auth.uid;
+      allow create: if isSignedIn() && isNotSuspended() && isValidId(notificationId) && isValidNotification(incoming()) &&
+                       !exists(/databases/$(database)/documents/notifications/$(notificationId)) &&
+                       incoming().actor_uid == request.auth.uid &&
+                       incoming().is_read == false &&
+                       incoming().created_at == request.time && (
+                         (isActiveVerifiedUser() && isSuperAdmin()) ||
+                         (isActiveVerifiedUser() && isAdmin() && incoming().is_demo_seed == false &&
+                          !(incoming().type in ['admin_privilege_changed', 'super_admin_privilege_changed', 'account_suspended', 'account_reactivated', 'system_config_changed'])) ||
+                         (isActiveVerifiedUser() && isVolunteer() && incoming().is_demo_seed == false &&
+                          incoming().type in ['contribution_verified_by_volunteer', 'contribution_rejected_by_volunteer'] &&
+                          isTargetAdminOrSuperAdmin(incoming().recipient_uid) &&
+                          'related_id' in incoming() &&
+                          exists(/databases/$(database)/documents/contributions/$(incoming().related_id)) &&
+                          get(/databases/$(database)/documents/contributions/$(incoming().related_id)).data.verified_by == request.auth.uid) ||
+                         (incoming().is_demo_seed == false &&
+                          incoming().type in ['volunteer_application_submitted', 'volunteer_reapplication_submitted'] &&
+                          isTargetAdminOrSuperAdmin(incoming().recipient_uid) &&
+                          exists(/databases/$(database)/documents/volunteers/$(request.auth.uid)) &&
+                          get(/databases/$(database)/documents/volunteers/$(request.auth.uid)).data.volunteer_status == 'pending') ||
+                         (isActiveVerifiedUser() && incoming().is_demo_seed == false &&
+                          incoming().type == 'contribution_submitted' &&
+                          'related_id' in incoming() &&
+                          exists(/databases/$(database)/documents/contributions/$(incoming().related_id)) &&
+                          get(/databases/$(database)/documents/contributions/$(incoming().related_id)).data.participant_uid == request.auth.uid &&
+                          incoming().recipient_uid in get(/databases/$(database)/documents/stations/$(get(/databases/$(database)/documents/contributions/$(incoming().related_id)).data.station_id)).data.assigned_volunteer_uids) ||
+                         (isActiveVerifiedUser() && incoming().is_demo_seed == false &&
+                          incoming().type == 'reward_claim_submitted' &&
+                          isTargetAdminOrSuperAdmin(incoming().recipient_uid) &&
+                          'related_id' in incoming() &&
+                          exists(/databases/$(database)/documents/rewardClaims/$(incoming().related_id)) &&
+                          get(/databases/$(database)/documents/rewardClaims/$(incoming().related_id)).data.participant_uid == request.auth.uid) ||
+                         // Participant/Cleaner reports an issue -> notify Admins and ONLY assigned Cleaners
+                         (isActiveVerifiedUser() && incoming().is_demo_seed == false &&
+                          incoming().type == 'issue_reported' &&
+                          'related_report_id' in incoming() &&
+                          exists(/databases/$(database)/documents/issueReports/$(incoming().related_report_id)) &&
+                          get(/databases/$(database)/documents/issueReports/$(incoming().related_report_id)).data.get('reporter_uid', '') == request.auth.uid &&
+                          (isTargetAdminOrSuperAdmin(incoming().recipient_uid) ||
+                           incoming().recipient_uid in get(/databases/$(database)/documents/issueReports/$(incoming().related_report_id)).data.assigned_cleaner_uids)) ||
+                         // Cleaner updates/completes/resolves own assigned operational record -> notify Admins
+                         (isActiveVerifiedUser() && isCleaner() && incoming().is_demo_seed == false &&
+                          incoming().type in ['issue_resolved', 'maintenance_task_completed', 'waste_collection_logged'] &&
+                          isTargetAdminOrSuperAdmin(incoming().recipient_uid))
+                       );
+      allow update: if isSignedIn() && isValidId(notificationId) &&
+                       existing().recipient_uid == request.auth.uid &&
+                       isValidNotification(incoming()) &&
+                       incoming().recipient_uid == existing().recipient_uid &&
+                       incoming().actor_uid == existing().actor_uid &&
+                       incoming().created_at == existing().created_at &&
+                       incoming().is_read == true &&
+                       incoming().read_at == request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['is_read', 'read_at']);
+      allow delete: if isActiveVerifiedUser() && isSuperAdmin() && isValidId(notificationId) && existing().is_demo_seed == true;
+    }
+  }
+}

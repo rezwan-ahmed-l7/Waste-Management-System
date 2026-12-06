@@ -1,0 +1,6 @@
+{
+  "name": "GreenFest BAUST 2027",
+  "description": "GreenFest — BAUST Campus Cleaning & Waste Management System (Saidpur) with real-time Firebase Auth and Cloud Firestore workflows for zones, floors, dustbins, daily cleaning rounds, cleaner attendance, issue reporting, maintenance, and segregated waste transfer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,34 +1,44 @@
 {
-  "name": "baust-cse-fest-waste-management",
-  "version": "1.0.0",
+  "name": "react-example",
   "private": true,
-  "engines": {
-    "node": ">=24.0.0"
-  },
-  "workspaces": [
-    "apps/api",
-    "apps/web",
-    "packages/contracts"
-  ],
+  "version": "0.0.0",
+  "type": "module",
   "scripts": {
-    "dev": "npm run dev --workspace @waste/api",
-    "dev:api": "npm run dev --workspace @waste/api",
-    "dev:web": "npm run dev --workspace @waste/web",
-    "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspace @waste/api",
-    "lint": "eslint apps/api/src apps/web/src packages/contracts/src",
-    "db:verify": "node scripts/verify-database.mjs",
-    "db:test-concurrency": "node scripts/test-material-concurrency.mjs"
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@google/genai": "^2.4.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/leaflet": "^1.9.23",
+    "@types/qrcode": "^1.5.6",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "eslint": "^10.15.0",
+    "express": "^4.21.2",
+    "firebase": "^13.4.0",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "recharts": "^3.11.1",
+    "vite": "^8.3.0"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.1",
-    "eslint": "9.39.1",
-    "typescript-eslint": "8.73.0",
-    "globals": "16.5.0"
-  },
-  "overrides": {
-    "postcss": "8.5.33",
-    "sharp": "0.35.5"
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
   }
 }

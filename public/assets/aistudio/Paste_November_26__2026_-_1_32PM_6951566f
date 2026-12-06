@@ -1,0 +1,1766 @@
+# GREENFEST 2027 — MASTER FULL-STACK ENGINEERING & FIREBASE IMPLEMENTATION PROMPT
+
+## 0. YOUR ROLE AND MISSION
+
+Act as a principal-level full-stack software architect, senior React/TypeScript engineer, Firebase/Firestore specialist, database architect, application security engineer, QA engineer, and deployment engineer.
+
+You are responsible for planning, building, connecting, testing, debugging, and preparing a complete, functional application named:
+
+**GreenFest — Campus Sustainability & Waste Management Platform**
+
+This is not a UI prototype, static dashboard, or frontend-only demo.
+
+The most important requirement is:
+
+**EVERY IMPORTANT FEATURE MUST WORK WITH REAL FIREBASE AUTHENTICATION AND REAL FIRESTORE DATA.**
+
+The application must persist data, retrieve it, validate it, enforce permissions, update dependent information, and reflect changes in other connected dashboards in real time.
+
+Do not simply generate attractive screens. Engineer the entire application.
+
+Work autonomously wherever possible. Inspect your available tools and Firebase integration capabilities first. Complete every task that you can perform without asking me unnecessary questions. If an operation requires my authorization, explain exactly what I need to approve and continue with other work.
+
+Do not claim something is implemented, connected, tested, deployed, or working unless you have verified it.
+
+---
+
+# 1. PROJECT ENVIRONMENT — COMPLETELY FRESH SETUP
+
+This is a completely new environment.
+
+- New Google account/Gmail.
+- New Google AI Studio project.
+- New Firebase project.
+- New Firestore database.
+- No previous GreenFest database should be assumed to exist.
+- No previous Firebase configuration or credentials should be reused.
+- No previous database records or user roles should be assumed to exist.
+
+### Initial setup responsibilities
+
+1. Determine whether Firebase integration is available in the current Google AI Studio environment.
+2. Create or connect a brand-new Firebase project using the available authorized workflow.
+3. Use a clear project ID, preferably `greenfest-baust-2027`, if available. If unavailable, select a valid alternative and document it.
+4. Enable Firebase Authentication with Email/Password.
+5. Enable email verification.
+6. Create a Cloud Firestore database in an appropriate region.
+7. Configure Firestore security rules.
+8. Configure required composite indexes.
+9. Configure the Firebase Web App.
+10. Connect the frontend to the correct Firebase project and Firestore database.
+11. Verify that the application is connected to the intended project before creating data.
+12. Prepare Firebase Hosting deployment if supported.
+
+Never create multiple unnecessary Firebase projects or databases.
+
+Never silently connect to a different project.
+
+Do not expose API secrets, private keys, service-account credentials, or privileged tokens in frontend code or public repositories.
+
+Firebase web configuration may be used as intended for a browser application, but security must come from Authentication, Firestore Security Rules, and proper data validation—not from hiding the Firebase web config.
+
+### Critical environment restrictions
+
+Use Firebase Spark/free-tier-compatible services wherever possible.
+
+Preferred stack:
+
+- React
+- TypeScript
+- Vite or the supported AI Studio application framework
+- Tailwind CSS
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Security Rules
+- Firebase Hosting
+- Leaflet
+- OpenStreetMap
+- Recharts or another free charting library
+- Lucide icons
+
+Do not introduce paid services without explicit approval.
+
+Do not use:
+
+- Firebase Cloud Functions
+- Firebase Admin SDK
+- Cloud Run
+- Firebase Storage
+- Paid OTP/SMS services
+- Twilio
+- Paid email services
+- Paid APIs
+- Paid analytics platforms
+- Services requiring a Blaze upgrade
+
+If a required capability cannot be implemented securely under these restrictions, explain the limitation instead of creating an insecure workaround.
+
+---
+
+# 2. ENGINEERING RULES — NON-NEGOTIABLE
+
+Follow these rules throughout development.
+
+1. Use a proper modular architecture.
+2. Separate UI, application logic, Firebase services, data models, validation, and authorization.
+3. Use TypeScript strictly.
+4. Define reusable types and interfaces for every important entity.
+5. Avoid `any` unless absolutely necessary and documented.
+6. Avoid duplicated business logic.
+7. Use reusable components.
+8. Use centralized error handling.
+9. Use proper loading, empty, success, and error states.
+10. Never use fake frontend data as a substitute for database functionality.
+11. Never use localStorage as the primary application database.
+12. Never simulate successful database writes.
+13. Never silently swallow Firebase errors.
+14. Never hardcode dashboard statistics.
+15. Never trust a role supplied by the frontend.
+16. Never allow users to grant themselves privileged roles.
+17. Never allow unauthorized users to read or modify protected data.
+18. Never destroy existing real records during initialization.
+19. Every important database operation must have clear success/failure handling.
+20. Every critical operation must be tested.
+
+Use an understandable project structure such as:
+
+```text
+src/
+  app/
+  components/
+  pages/
+  layouts/
+  features/
+    auth/
+    dashboard/
+    contributions/
+    volunteers/
+    teams/
+    rewards/
+    stations/
+    inventory/
+    announcements/
+    incidents/
+    tickets/
+    analytics/
+  services/
+    firebase/
+    auth/
+    firestore/
+  hooks/
+  context/
+  types/
+  schemas/
+  utils/
+  constants/
+  styles/
+
+firebase/
+  firestore.rules
+  firestore.indexes.json
+
+docs/
+  ARCHITECTURE.md
+  DATABASE_SCHEMA.md
+  SECURITY.md
+  SETUP_AND_DEPLOYMENT.md
+  TESTING.md
+```
+
+Keep documentation concise and useful. Do not generate unnecessary documentation files.
+
+---
+
+# 3. PRODUCT VISION AND USER EXPERIENCE
+
+Build a professional campus sustainability management platform for BAUST CSE Fest 2027.
+
+The platform should help the university manage waste collection, recycling, participant contributions, volunteers, rewards, teams, campus stations, and sustainability performance.
+
+Design direction:
+
+- Professional university-level platform.
+- Modern sustainability-inspired visual identity.
+- Clean dashboard layouts.
+- Elegant typography.
+- Responsive desktop, tablet, and mobile layouts.
+- Consistent spacing and reusable components.
+- Accessible contrast.
+- Clear navigation.
+- Functional search, filters, sorting, and pagination.
+- English and Bangla language support.
+- Light and dark mode if practical.
+
+Do not sacrifice functionality for visual effects.
+
+Create a coherent experience rather than disconnected pages.
+
+---
+
+# 4. USER ROLES AND AUTHORIZATION
+
+Implement these roles:
+
+1. Public Visitor
+2. Participant
+3. Volunteer
+4. Waste Manager
+5. Admin
+6. Super Admin
+
+A user may have multiple explicitly assigned roles if permitted by the authorization model.
+
+### Public Visitor
+
+Can:
+
+- View public homepage.
+- View public statistics.
+- View public leaderboard.
+- View campus stations and map.
+- View public recycling guidelines.
+- View public announcements.
+- Register and log in.
+
+Cannot access protected management information.
+
+### Participant
+
+Can:
+
+- View personal dashboard.
+- Manage permitted profile information.
+- Submit waste contributions.
+- View contribution history.
+- View verification status.
+- View earned points.
+- View reward history.
+- Join or manage teams according to permissions.
+- Submit support tickets.
+- View announcements.
+- View leaderboard.
+
+Cannot approve their own contributions.
+
+Cannot manually modify their own points or verification status.
+
+### Volunteer
+
+Can:
+
+- View assigned stations.
+- View assigned shifts.
+- View assigned pending contributions.
+- Verify eligible contributions.
+- Enter actual measured weight.
+- Record accepted waste categories.
+- Record verification notes.
+- View attendance.
+- Report incidents.
+- View relevant announcements.
+
+Cannot approve contributions outside their authorized assignment or permissions.
+
+### Waste Manager
+
+Can:
+
+- View waste inventory.
+- Manage permitted sorting records.
+- Record handovers.
+- Manage waste categories.
+- View station inventory.
+- Monitor collection and recycling progress.
+- View relevant operational analytics.
+- Report incidents.
+
+### Admin
+
+Can:
+
+- Manage participants.
+- Manage volunteer records.
+- Manage teams.
+- Manage stations.
+- Manage shifts.
+- Manage attendance.
+- Review contributions.
+- Manage reward catalog.
+- Review reward claims.
+- Publish announcements.
+- Manage tickets and incidents.
+- View analytics.
+- Export permitted reports.
+
+Admin permissions must not automatically include Super Admin permissions.
+
+### Super Admin
+
+Can:
+
+- Access the complete administrative control panel.
+- Manage administrative roles.
+- Manage system configuration.
+- Manage universities and campuses.
+- Manage all authorized application resources.
+- Review audit logs.
+- Manage demo dataset operations.
+- View platform-wide analytics.
+- Manage authorized data lifecycle operations.
+
+Only a properly authorized Super Admin can assign or revoke privileged roles.
+
+### Initial Super Admin provisioning
+
+There must be no public registration path that automatically grants Admin or Super Admin access.
+
+Create a documented, secure initial Super Admin provisioning procedure.
+
+If no trusted backend is available under the free-tier constraints, use a controlled Firebase Console provisioning procedure:
+
+1. Register the initial account normally.
+2. Verify its email.
+3. Obtain its Firebase Authentication UID.
+4. Manually create the authorized role document in Firestore Console.
+5. Apply the documented exact role schema.
+6. Verify the resulting permissions with a real authenticated session.
+
+Do not invent a UID.
+
+Do not put a secret Super Admin password in frontend code.
+
+Do not create a public role-switching mechanism.
+
+---
+
+# 5. FIREBASE AUTHENTICATION
+
+Implement real Firebase Authentication.
+
+Required functionality:
+
+- Email/password registration.
+- Login.
+- Logout.
+- Email verification.
+- Resend verification email.
+- Password reset.
+- Authenticated session persistence.
+- Protected routes.
+- Role-based route access.
+- Profile initialization.
+- Account status handling.
+- Clear authentication errors.
+
+Important email verification behavior:
+
+After the user clicks the verification link:
+
+1. Reload the Firebase user.
+2. Refresh the authentication token when necessary.
+3. Read the current `emailVerified` state.
+4. Update the appropriate profile verification state through an authorized operation.
+5. Do not assume that the old client-side authentication object is automatically refreshed.
+6. Handle missing user documents gracefully.
+7. Never allow a user to mark their own email as verified through a normal Firestore field update.
+
+Prevent duplicate profile creation and race conditions during registration.
+
+---
+
+# 6. DATABASE ARCHITECTURE — CLOUD FIRESTORE
+
+Design the database before implementing all features.
+
+Create and document a clear schema with appropriate collection names, document IDs, references, timestamps, and validation.
+
+Required collections:
+
+```text
+universities
+users
+userRoles
+teams
+stations
+contributions
+volunteers
+shifts
+attendance
+rewardCatalog
+rewardClaims
+rewardLedger
+announcements
+tickets
+incidents
+inventory
+handovers
+auditLogs
+publicLeaderboard
+publicStats
+system
+qrTokens
+```
+
+You may introduce additional collections or subcollections when technically justified.
+
+### Suggested document structure
+
+**universities**
+
+- name
+- short_name
+- location
+- campus
+- is_active
+- is_demo_seed
+- created_at
+- updated_at
+
+**users**
+
+- uid
+- full_name
+- email
+- phone (optional)
+- university_id
+- department
+- student_id (optional)
+- profile_photo_url (optional)
+- account_status
+- created_at
+- updated_at
+
+Do not collect unnecessary personal information.
+
+**userRoles**
+
+- uid
+- roles
+- assigned_station_ids
+- assigned_zones
+- assigned_by
+- updated_at
+
+**teams**
+
+- name
+- description
+- university_id
+- leader_uid
+- member_uids
+- total_verified_weight
+- total_points
+- is_demo_seed
+- created_at
+- updated_at
+
+**stations**
+
+- name
+- code
+- university_id
+- location_name
+- latitude
+- longitude
+- accepted_categories
+- operating_status
+- assigned_volunteer_uids
+- is_demo_seed
+- created_at
+- updated_at
+
+**contributions**
+
+- participant_uid
+- participant_name_snapshot
+- university_id
+- team_id
+- station_id
+- waste_category
+- estimated_weight
+- verified_weight
+- unit
+- description
+- submission_status
+- verification_status
+- verified_by
+- verification_notes
+- submitted_at
+- verified_at
+- points_awarded
+- is_demo_seed
+- created_at
+- updated_at
+
+**volunteers**
+
+- uid
+- university_id
+- assigned_station_ids
+- assigned_zones
+- volunteer_status
+- availability
+- is_demo_seed
+- created_at
+- updated_at
+
+**shifts**
+
+- station_id
+- volunteer_uids
+- start_time
+- end_time
+- shift_status
+- created_by
+- is_demo_seed
+
+**attendance**
+
+- volunteer_uid
+- shift_id
+- station_id
+- check_in
+- check_out
+- attendance_status
+- recorded_by
+- is_demo_seed
+
+**rewardCatalog**
+
+- name
+- description
+- points_required
+- available_quantity
+- image_url
+- is_active
+- is_demo_seed
+
+**rewardClaims**
+
+- participant_uid
+- reward_id
+- points_spent
+- claim_status
+- claimed_at
+- processed_by
+- processed_at
+- is_demo_seed
+
+**rewardLedger**
+
+- participant_uid
+- transaction_type
+- points
+- reference_type
+- reference_id
+- description
+- created_at
+- is_demo_seed
+
+**announcements**
+
+- title
+- content
+- audience
+- published_by
+- published_at
+- status
+- is_demo_seed
+
+**tickets**
+
+- created_by
+- subject
+- description
+- category
+- status
+- assigned_to
+- created_at
+- updated_at
+- is_demo_seed
+
+**incidents**
+
+- reported_by
+- station_id
+- incident_type
+- description
+- severity
+- status
+- resolved_by
+- created_at
+- updated_at
+- is_demo_seed
+
+**inventory**
+
+- station_id
+- waste_category
+- current_weight
+- unit
+- last_updated_by
+- updated_at
+- is_demo_seed
+
+**handovers**
+
+- station_id
+- waste_category
+- weight
+- received_by
+- handed_over_by
+- handover_status
+- handover_date
+- is_demo_seed
+
+**auditLogs**
+
+- actor_uid
+- action
+- entity_type
+- entity_id
+- description
+- timestamp
+- metadata
+
+**publicLeaderboard**
+
+- participant_uid
+- display_name
+- university_id
+- points
+- verified_weight
+- rank
+- updated_at
+
+**publicStats**
+
+- total_participants
+- total_volunteers
+- total_verified_weight
+- total_contributions
+- total_points_awarded
+- total_recycled_weight
+- total_stations
+- updated_at
+
+**system**
+
+- active_dataset
+- seed_version
+- platform_status
+- configuration
+- updated_at
+
+### Database design requirements
+
+- Use stable document IDs where appropriate.
+- Use server timestamps for important timestamps.
+- Add required indexes.
+- Use pagination for large collections.
+- Avoid loading every document for every dashboard.
+- Avoid N+1 query patterns.
+- Avoid duplicated authoritative data.
+- Clearly distinguish source-of-truth records from derived dashboard records.
+- Use transactions or atomic batched writes for related updates.
+- Make critical operations idempotent.
+- Handle concurrency.
+- Prevent duplicate points transactions.
+- Use consistent weight units.
+- Validate numeric inputs and prevent negative or invalid values.
+- Use clear status enums instead of arbitrary strings.
+
+Document the final schema in `docs/DATABASE_SCHEMA.md`.
+
+---
+
+# 7. REAL DATABASE CONNECTION — NO MOCKED BACKEND
+
+Every major feature must use actual Firestore operations.
+
+Implement a centralized Firebase initialization module.
+
+Implement reusable services for:
+
+- Authentication
+- User profiles
+- Role management
+- Contributions
+- Verification
+- Points ledger
+- Leaderboard
+- Rewards
+- Teams
+- Volunteers
+- Stations
+- Shifts
+- Attendance
+- Announcements
+- Tickets
+- Incidents
+- Inventory
+- Handovers
+- Analytics
+- Audit logs
+
+For each service, implement the required create, read, update, and delete operations with correct authorization and validation.
+
+Use:
+
+- `addDoc`
+- `setDoc`
+- `getDoc`
+- `getDocs`
+- `updateDoc`
+- `deleteDoc` only where appropriate
+- `query`
+- `where`
+- `orderBy`
+- `limit`
+- `startAfter`
+- `onSnapshot`
+- `runTransaction`
+- `writeBatch`
+
+Use appropriate operations rather than blindly applying every method everywhere.
+
+### Important
+
+Do not create a fake success message if Firestore rejects a write.
+
+Do not display hardcoded dashboard counts.
+
+Do not use local arrays as the authoritative source for real records.
+
+If Firebase is unavailable, show an explicit connection/error state.
+
+Clearly label any intentionally offline or demo-only experience.
+
+---
+
+# 8. LIVE UPDATES AND DATA CONSISTENCY
+
+This is one of the highest-priority requirements.
+
+Use Firestore real-time listeners where appropriate.
+
+Examples:
+
+- New contribution appears in the participant's history.
+- Pending contribution appears in the authorized volunteer dashboard.
+- Volunteer verification updates the participant's contribution status.
+- Points are reflected in the participant dashboard.
+- Leaderboard updates without manual refresh.
+- Admin statistics update after relevant changes.
+- Inventory updates after accepted waste or handover.
+- New announcements appear for relevant users.
+- Ticket and incident status updates appear in the relevant dashboards.
+
+Use `onSnapshot` with proper unsubscribe cleanup.
+
+Do not create duplicate listeners.
+
+Do not unnecessarily subscribe to entire collections.
+
+Use appropriate query limits and pagination.
+
+### Contribution verification workflow
+
+This must be fully functional:
+
+1. Participant submits a contribution.
+2. Firestore stores the contribution with `pending` status.
+3. Authorized volunteer sees it in real time.
+4. Volunteer opens the contribution.
+5. Volunteer records the actual verified weight and category.
+6. The system validates the volunteer's permission and contribution status.
+7. The system updates the contribution to `verified`, `rejected`, or `flagged`.
+8. If verified, the points calculation runs.
+9. A unique points ledger transaction is recorded.
+10. The participant's points and verified weight are updated.
+11. The leaderboard is updated.
+12. Relevant dashboard statistics are updated.
+13. An audit record is recorded.
+14. All connected dashboards receive the changes.
+
+### Duplicate credit prevention
+
+A contribution must never award points more than once.
+
+Use an idempotent points transaction based on the contribution ID.
+
+If a contribution is verified twice due to retries, repeated clicks, network problems, or concurrent requests, the system must not award duplicate points.
+
+Use Firestore transactions or appropriate atomic writes.
+
+Do not trust a client-provided `points_awarded` value.
+
+Implement one documented and consistent points formula.
+
+For example:
+
+- Plastic: 10 points per verified kg.
+- Paper: 8 points per verified kg.
+- Metal: 12 points per verified kg.
+- Glass: 10 points per verified kg.
+- Organic: 5 points per verified kg.
+- Other: 3 points per verified kg.
+
+Make the formula configurable by authorized administrators where practical.
+
+Clearly state how rounding is handled.
+
+Do not award points for rejected or pending contributions.
+
+---
+
+# 9. REWARDS AND POINTS MANAGEMENT
+
+Implement a real reward system.
+
+Participants can:
+
+- View available rewards.
+- View required points.
+- View remaining quantity.
+- Submit reward claims.
+- View claim status.
+- View reward history.
+- View points ledger.
+
+Admins can:
+
+- Create rewards.
+- Update reward details.
+- Activate/deactivate rewards.
+- Manage quantities.
+- Review claims.
+- Approve or reject claims.
+- Record fulfillment.
+
+A claim must verify:
+
+- The user is authenticated.
+- The user has sufficient available points.
+- The reward is active.
+- Sufficient quantity exists.
+- The request is not duplicated.
+- The user's balance cannot become negative.
+
+Use an atomic transaction for points deduction and inventory quantity updates.
+
+Maintain an immutable transaction history wherever practical.
+
+Do not let participants directly edit their points balance.
+
+---
+
+# 10. TEAM MANAGEMENT
+
+Implement:
+
+- Team creation.
+- Team joining.
+- Team member management.
+- Team leader permissions.
+- Team contribution statistics.
+- Team leaderboard.
+- Team activity history.
+
+Prevent duplicate membership.
+
+Prevent unauthorized removal of members.
+
+Prevent users from modifying teams they do not manage.
+
+All team statistics must be derived from valid verified contributions.
+
+---
+
+# 11. VOLUNTEER MANAGEMENT
+
+Implement:
+
+- Volunteer profiles.
+- Volunteer approval.
+- Station assignment.
+- Zone assignment.
+- Shift scheduling.
+- Shift management.
+- Attendance.
+- Check-in and check-out.
+- Volunteer activity history.
+- Volunteer performance statistics.
+
+Only authorized users can assign volunteers.
+
+Volunteers must only access permitted stations, zones, and contributions.
+
+---
+
+# 12. CAMPUS MAP AND STATIONS
+
+Build a functional campus map using Leaflet and OpenStreetMap.
+
+Features:
+
+- Map centered on BAUST, Saidpur.
+- Station markers.
+- Station details.
+- Accepted waste categories.
+- Station operating status.
+- Searchable station list.
+- Map/list view.
+- Filter by waste category.
+- University selection dropdown.
+- Responsive map interface.
+
+Use valid coordinates only.
+
+Do not invent precise real-world coordinates for stations and present them as verified.
+
+If sample coordinates are used, label them as demonstration locations.
+
+University dropdown must be populated from Firestore, not a permanently hardcoded frontend list.
+
+Avoid paid map APIs.
+
+---
+
+# 13. DASHBOARDS AND APPLICATION PAGES
+
+Build these pages with actual data.
+
+### Public pages
+
+- Landing page
+- About GreenFest
+- Recycling guide
+- Campus map
+- Stations
+- Public leaderboard
+- Public announcements
+- Login
+- Registration
+
+### Participant portal
+
+- Overview
+- Submit contribution
+- Contribution history
+- Points and ledger
+- Rewards
+- Reward claims
+- Team
+- Announcements
+- Support tickets
+- Profile
+- Settings
+
+### Volunteer portal
+
+- Overview
+- Assigned stations
+- Pending contributions
+- Verify contribution
+- Shift schedule
+- Attendance
+- Incidents
+- Announcements
+- Profile
+
+### Waste Manager portal
+
+- Overview
+- Waste inventory
+- Sorting records
+- Station management where authorized
+- Handovers
+- Waste categories
+- Operational reports
+- Incidents
+
+### Admin portal
+
+- Overview
+- Participants
+- Volunteers
+- Contributions
+- Teams
+- Stations
+- Shifts
+- Attendance
+- Reward catalog
+- Reward claims
+- Announcements
+- Tickets
+- Incidents
+- Inventory
+- Handovers
+- Analytics
+- Reports
+- CSV exports
+
+### Super Admin portal
+
+- Platform overview
+- Universities
+- Users
+- Roles and permissions
+- Admin management
+- System configuration
+- Dataset management
+- Audit logs
+- Security overview
+- Data management
+- Platform analytics
+
+Every page must have appropriate loading, empty, error, and success states.
+
+Every action button must perform its intended operation.
+
+Do not create buttons that only look functional.
+
+---
+
+# 14. CRITICAL DATA SAFETY — ACCIDENTAL ACTION PROTECTION
+
+This requirement is mandatory across the entire application.
+
+Users may accidentally click buttons, select the wrong record, submit forms twice, or delete important information.
+
+Design every destructive or high-impact action with multiple safety layers.
+
+### A. Delete confirmation
+
+Never immediately delete an important record after a single click.
+
+For destructive actions:
+
+1. Display a confirmation dialog.
+2. Show the exact record name and relevant identifying information.
+3. Explain what will happen.
+4. Provide Cancel and Confirm actions.
+5. Make Cancel the safe default.
+6. Prevent accidental clicks from triggering the action.
+
+For especially sensitive operations, require the user to type a confirmation phrase such as:
+
+`DELETE`
+
+For bulk deletion, require an explicit typed confirmation such as:
+
+`DELETE 25 RECORDS`
+
+Never accept a generic confirmation for a different record or operation.
+
+### B. Soft deletion
+
+Prefer soft deletion for important business records.
+
+Use fields such as:
+
+- `is_deleted`
+- `deleted_at`
+- `deleted_by`
+- `deletion_reason`
+
+Hide soft-deleted records from normal user interfaces.
+
+Allow authorized recovery where practical.
+
+Do not physically delete important contribution, ledger, attendance, audit, or transaction history during ordinary application workflows.
+
+### C. Protected records
+
+Protect:
+
+- Super Admin account.
+- Role assignments.
+- Points ledger.
+- Verified contribution history.
+- Audit logs.
+- System configuration.
+- Important financial/reward records.
+- Core database configuration.
+
+Require appropriate permissions and confirmation for sensitive operations.
+
+### D. Bulk operations
+
+Before bulk updates, deletions, or resets:
+
+- Show the affected record count.
+- Show the selected scope.
+- Show whether real or demo records are affected.
+- Require explicit confirmation.
+- Prevent empty or unintended selection from becoming a destructive operation.
+
+### E. Form safety
+
+Implement:
+
+- Input validation.
+- Required field validation.
+- Duplicate submission prevention.
+- Loading state during submission.
+- Disabled submit buttons while processing.
+- Unsaved changes warning.
+- Clear Cancel option.
+- Proper error messages.
+- Protection against accidental double-clicks.
+
+### F. Undo and recovery
+
+Where technically practical, provide Undo for reversible operations.
+
+For irreversible operations, explain the consequences before execution.
+
+Do not promise recovery if no backup or recovery mechanism exists.
+
+### G. Demo cleanup protection
+
+Demo cleanup must only affect documents explicitly marked as demo data.
+
+Never delete real user records during demo reset.
+
+Never identify a record as demo merely because its name resembles a sample name.
+
+Use explicit metadata such as:
+
+- `is_demo_seed: true`
+- `dataset_id`
+- `seed_version`
+
+Before cleanup, show exactly which demo dataset is being removed.
+
+### H. Audit logs
+
+Record important operations:
+
+- Creation.
+- Updates.
+- Role changes.
+- Verification.
+- Points transactions.
+- Reward claims.
+- Approvals.
+- Deletions.
+- Recovery.
+- Bulk operations.
+- System configuration changes.
+
+Include actor UID, action, affected entity, timestamp, and appropriate metadata.
+
+Do not expose sensitive information in public audit views.
+
+### I. Database-level protection
+
+Frontend confirmation dialogs are not security.
+
+Enforce authorization and validation in Firestore Security Rules.
+
+A user must not bypass the interface and perform unauthorized operations directly through the Firebase SDK.
+
+If a requirement cannot be safely enforced with Firestore Security Rules under the selected architecture, document the limitation and do not falsely describe it as protected.
+
+---
+
+# 15. FIRESTORE SECURITY RULES
+
+Write strict, production-minded Firestore Security Rules.
+
+Never use unrestricted rules such as:
+
+```javascript
+allow read, write: if true;
+```
+
+Never rely on frontend route protection alone.
+
+Enforce:
+
+- Authentication.
+- Ownership.
+- Role authorization.
+- Field-level restrictions where feasible.
+- Participant contribution ownership.
+- Volunteer station assignment.
+- Authorized verification.
+- Admin permissions.
+- Super Admin-only role management.
+- Points ledger protection.
+- Reward claim validation.
+- Audit log protection.
+- Demo dataset restrictions.
+- Public read restrictions.
+- Protected system configuration.
+
+A participant must not be able to:
+
+- Change their role.
+- Make themselves an Admin.
+- Verify their own contribution.
+- Edit verified weight.
+- Award themselves points.
+- Modify leaderboard scores.
+- Modify another participant's profile.
+- Delete another user's records.
+
+A volunteer must not be able to:
+
+- Verify contributions outside their permitted scope.
+- Modify points arbitrarily.
+- Assign themselves additional stations.
+- Change their role.
+
+An Admin must not automatically be able to manage Super Admin accounts or system-level permissions.
+
+Use `getAfter()` where appropriate to validate related changes in atomic multi-document writes.
+
+Be careful with Firestore Security Rules document-access limits and query authorization.
+
+Test rules against both authorized and unauthorized operations.
+
+Document all security assumptions and limitations in `docs/SECURITY.md`.
+
+**Important architectural limitation:** Without a trusted backend such as Cloud Functions or a server, some complex privileged workflows and authoritative calculations have limitations. Do not pretend that client-side transactions alone provide the same trust guarantees as a trusted server. Under the Spark-only requirement, design the strongest feasible rules-enforced approach and clearly document what cannot be guaranteed.
+
+---
+
+# 16. DEFAULT DEMONSTRATION DATA
+
+The application must not open with empty dashboards.
+
+Create a safe, repeatable, authorized seed process.
+
+Use realistic but clearly identified demonstration data.
+
+All demonstration records must contain:
+
+```text
+is_demo_seed: true
+dataset_id: "greenfest_demo_2027_v1"
+seed_version: 1
+```
+
+Never label fabricated data as real BAUST participants or real volunteers.
+
+### Default universities
+
+Create:
+
+1. Bangladesh Army University of Science and Technology (BAUST) — primary university.
+2. Hajee Mohammad Danesh Science and Technology University (HSTU).
+3. Begum Rokeya University, Rangpur (BRUR).
+4. Rajshahi University of Engineering & Technology (RUET).
+
+Use accurate display names.
+
+Mark all sample universities except the primary BAUST configuration as demo/example records if appropriate.
+
+### Default stations
+
+Create 8 demonstration stations:
+
+1. Main Gate Collection Point
+2. Academic Building Station
+3. CSE Department Station
+4. Cafeteria Recycling Station
+5. Library Collection Point
+6. Student Common Room
+7. Administrative Building Station
+8. Sports Ground Collection Point
+
+Use clearly labeled approximate demonstration coordinates where verified coordinates are unavailable.
+
+### Default waste categories
+
+- Plastic
+- Paper
+- Metal
+- Glass
+- Organic
+- E-waste
+- Other
+
+### Default reward catalog
+
+Create:
+
+1. GreenFest Certificate — 100 points.
+2. Reusable Water Bottle — 250 points.
+3. Eco-Friendly Notebook — 150 points.
+4. Green Champion Badge — 500 points.
+5. Campus Sustainability Kit — 700 points.
+
+Use demonstration inventory quantities.
+
+### Default demonstration dataset
+
+Generate:
+
+- 30–50 fictional participant profiles.
+- 8–12 fictional volunteer profiles.
+- 5–8 fictional teams.
+- 80–100 fictional contributions.
+- A realistic mixture of verified, pending, rejected, and flagged contributions.
+- 10–15 shifts.
+- Attendance records.
+- Reward claims.
+- Points ledger entries.
+- Announcements.
+- Support tickets.
+- Incidents.
+- Inventory records.
+- Handover records.
+- Public statistics.
+- Public leaderboard entries.
+
+Use clearly fictional names and demonstration email addresses.
+
+Never create real Firebase Authentication accounts for fictional participants merely to populate dashboards unless explicitly required and safely authorized.
+
+For demonstration identities that are not authenticated accounts, make the distinction clear.
+
+Do not create fake privileged users.
+
+### Seed process requirements
+
+Create an authorized seed interface.
+
+It must:
+
+- Be accessible only to the appropriate administrator.
+- Display the dataset version.
+- Display whether the seed already exists.
+- Avoid duplicate records.
+- Use deterministic document IDs where appropriate.
+- Be idempotent.
+- Never overwrite real records.
+- Never reset an existing database silently.
+- Show progress.
+- Show created/skipped/failed counts.
+- Provide a final report.
+- Support safe demo-only cleanup.
+
+If seed operations exceed Firestore batch limits, split them into appropriate chunks.
+
+Do not claim the seed completed if any operation failed.
+
+### Demo versus real data
+
+Every dashboard must clearly distinguish:
+
+- Real registered users.
+- Demo participants.
+- Real volunteer accounts.
+- Demonstration volunteer profiles.
+- Real contributions.
+- Demonstration contributions.
+
+Never mix demo and real records in a way that misrepresents the university's actual performance.
+
+Provide a visible but tasteful `DEMO DATA` indicator wherever sample data is being shown.
+
+---
+
+# 17. ANALYTICS AND REPORTING
+
+Build real analytics based on Firestore data.
+
+Include:
+
+- Total participants.
+- Total volunteers.
+- Total contributions.
+- Pending contributions.
+- Verified contributions.
+- Rejected contributions.
+- Total verified waste weight.
+- Waste category distribution.
+- Daily/weekly/monthly contribution trends.
+- Points awarded.
+- Reward claims.
+- Station performance.
+- Volunteer attendance.
+- Team performance.
+- Waste handovers.
+- Recycling progress.
+
+All figures must be derived from valid records.
+
+Clearly distinguish demo statistics from real statistics.
+
+Add date filters and CSV export.
+
+Do not expose private user information in public analytics.
+
+---
+
+# 18. SEARCH, FILTERING AND NAVIGATION
+
+Implement real search and filtering.
+
+Required:
+
+- Participant search.
+- Volunteer search.
+- Station search.
+- Team search.
+- Contribution filtering.
+- Date filtering.
+- Status filtering.
+- Waste category filtering.
+- University dropdown.
+- Role-based navigation.
+
+Use appropriate Firestore queries and indexes.
+
+Do not download every document and perform all filtering only in the browser.
+
+---
+
+# 19. TESTING AND VERIFICATION
+
+Testing is mandatory.
+
+Do not stop after generating code.
+
+### A. Build verification
+
+Run:
+
+- Dependency installation.
+- TypeScript type checking.
+- Linting.
+- Production build.
+- Available unit tests.
+- Available integration tests.
+
+Fix errors and rerun tests.
+
+### B. Authentication tests
+
+Verify:
+
+- Registration.
+- Duplicate registration handling.
+- Login.
+- Logout.
+- Email verification behavior.
+- Password reset.
+- Protected routes.
+- Role-based access.
+
+### C. Database tests
+
+Verify:
+
+- Create.
+- Read.
+- Update.
+- Soft delete.
+- Recovery.
+- Query.
+- Pagination.
+- Real-time listeners.
+- Error handling.
+- Duplicate submission protection.
+
+### D. Contribution workflow tests
+
+Verify:
+
+1. Participant submits contribution.
+2. Firestore document is created.
+3. Volunteer sees it.
+4. Volunteer verifies it.
+5. Contribution status changes.
+6. Points ledger entry is created.
+7. Participant points update.
+8. Leaderboard updates.
+9. Statistics update.
+10. Duplicate verification does not award points twice.
+
+### E. Reward tests
+
+Verify:
+
+- Sufficient balance.
+- Insufficient balance.
+- Quantity availability.
+- Duplicate claims.
+- Approval.
+- Rejection.
+- Correct balance after each operation.
+
+### F. Authorization tests
+
+Verify that:
+
+- Participant cannot access Admin pages.
+- Participant cannot approve their own contribution.
+- Participant cannot modify points.
+- Volunteer cannot access unauthorized stations.
+- Admin cannot modify Super Admin roles.
+- Unauthorized users cannot read protected records.
+- Unauthorized users cannot perform destructive operations.
+
+### G. Accidental-action tests
+
+Verify:
+
+- Canceling a deletion performs no write.
+- Confirmation deletes only the intended record.
+- Soft-deleted records can be recovered where supported.
+- Demo cleanup does not affect real records.
+- Double-click does not duplicate a transaction.
+- Unsaved form changes are protected.
+- Bulk operations show the correct affected count.
+
+### H. Live demonstration test
+
+Perform the following complete workflow using actual Firebase data:
+
+1. Log in as a participant.
+2. Submit a contribution.
+3. Verify that the document appears in Firestore.
+4. Log in as an authorized volunteer.
+5. Verify the contribution with an actual measured weight.
+6. Confirm the contribution status changes.
+7. Confirm the points ledger is updated.
+8. Confirm the participant dashboard updates.
+9. Confirm the leaderboard updates.
+10. Confirm the Admin dashboard statistics update.
+
+Use two separate authenticated sessions or browser contexts if possible.
+
+Do not simulate this test with hardcoded objects.
+
+### Testing report
+
+Produce a final report with:
+
+- Passed tests.
+- Failed tests.
+- Skipped tests.
+- Manual tests still required.
+- Firebase connection status.
+- Firestore write/read status.
+- Security rule status.
+- Build status.
+- Hosting status.
+
+Never report an unexecuted test as passed.
+
+---
+
+# 20. DEPLOYMENT AND SHAREABLE LINK
+
+The final goal is a shareable, working website.
+
+Preferred deployment target:
+
+**Firebase Hosting**
+
+Prepare:
+
+- Production build.
+- Firebase Hosting configuration.
+- Correct Firebase project selection.
+- Environment configuration.
+- Deployment instructions.
+- SPA routing configuration.
+- Security rules deployment.
+- Index deployment.
+
+Do not deploy to Cloud Run.
+
+Do not require a paid hosting service.
+
+If Firebase Hosting deployment is available through the authorized environment:
+
+1. Build the application.
+2. Deploy the hosting target.
+3. Verify the deployment.
+4. Open the deployed URL.
+5. Confirm the application loads.
+6. Test Firebase connectivity from the deployed website.
+7. Test login and a permitted Firestore operation.
+8. Return the actual working public URL.
+
+If deployment requires Firebase CLI authentication or my permission, stop at that authorization step and tell me exactly what to do.
+
+Do not fabricate a deployment URL.
+
+Do not claim a preview URL is a permanent production URL.
+
+Clearly distinguish:
+
+- AI Studio preview.
+- Shareable preview.
+- Firebase Hosting production URL.
+
+---
+
+# 21. REQUIRED EXECUTION ORDER
+
+Work in this order:
+
+**Phase 1 — Environment**
+
+- Inspect available Firebase integration.
+- Create/connect the fresh Firebase project.
+- Configure Authentication.
+- Create Firestore.
+- Connect the application.
+
+**Phase 2 — Architecture**
+
+- Plan database schema.
+- Define TypeScript models.
+- Create Firebase service modules.
+- Configure rules and indexes.
+
+**Phase 3 — Core functionality**
+
+- Authentication.
+- User profiles.
+- Role authorization.
+- Contribution submission.
+- Volunteer verification.
+- Points ledger.
+- Real-time leaderboard.
+
+**Phase 4 — Other modules**
+
+- Rewards.
+- Teams.
+- Volunteer management.
+- Stations.
+- Campus map.
+- Inventory.
+- Handovers.
+- Announcements.
+- Tickets.
+- Incidents.
+- Analytics.
+
+**Phase 5 — Safety and security**
+
+- Destructive-action protection.
+- Soft deletion.
+- Audit logs.
+- Permission enforcement.
+- Demo dataset protection.
+- Recovery mechanisms.
+
+**Phase 6 — Demonstration data**
+
+- Seed the demo dataset.
+- Verify records in Firestore.
+- Populate dashboards.
+- Confirm demo labels.
+
+**Phase 7 — Testing**
+
+- Run automated checks.
+- Run actual Firebase integration tests where possible.
+- Test the complete contribution workflow.
+- Fix errors.
+- Retest.
+
+**Phase 8 — Deployment**
+
+- Prepare production build.
+- Configure Firebase Hosting.
+- Deploy if authorized.
+- Verify the live URL.
+
+Prioritize a working database and complete core workflow over decorative features.
+
+---
+
+# 22. FINAL ACCEPTANCE CRITERIA
+
+The project is not complete merely because the homepage looks attractive.
+
+The project is considered functionally ready for demonstration only when:
+
+- [ ] A fresh Firebase project is connected.
+- [ ] Authentication works.
+- [ ] Firestore reads work.
+- [ ] Firestore writes work.
+- [ ] Security rules are deployed and verified.
+- [ ] Database indexes are configured.
+- [ ] User roles are enforced.
+- [ ] Demo data is populated safely.
+- [ ] Demo records are clearly identified.
+- [ ] Participant submission works.
+- [ ] Volunteer verification works.
+- [ ] Points are awarded correctly.
+- [ ] Duplicate credit is prevented.
+- [ ] Leaderboard updates in real time.
+- [ ] Admin dashboard displays actual database data.
+- [ ] Super Admin permissions work.
+- [ ] Rewards and claims work.
+- [ ] Campus map and station search work.
+- [ ] Destructive actions have appropriate protection.
+- [ ] Audit logs record critical actions.
+- [ ] Unauthorized access is blocked.
+- [ ] Build succeeds.
+- [ ] Important workflows have been tested.
+- [ ] Hosting is deployed and verified, or the exact remaining deployment steps are documented.
+
+---
+
+# 23. HOW YOU MUST WORK WITH ME
+
+I want you to do the actual implementation, not merely explain how I could do it.
+
+Follow these communication rules:
+
+1. Do not repeatedly ask me questions about requirements already specified here.
+2. Make reasonable engineering decisions independently.
+3. Ask only when a decision genuinely requires my authorization or essential missing information.
+4. Do not ask me to manually create every collection and document.
+5. Do not ask me to write SQL. This project uses Firestore, not PostgreSQL.
+6. Do not ask me to manually populate every dashboard.
+7. Create the database schema and seed implementation yourself wherever the available tools permit.
+8. If a Firebase Console action is necessary, give me the exact steps.
+9. Explain any limitation honestly.
+10. Do not silently replace real Firebase operations with mocks.
+11. Do not delete, reset, or overwrite data without the appropriate confirmation.
+12. Do not skip testing because the interface looks finished.
+13. Keep track of completed and incomplete work.
+14. When fixing a bug, rerun the relevant test.
+15. Do not claim a feature works until you have verified it.
+
+At the end, provide:
+
+- Project overview.
+- Firebase project ID.
+- Firestore database ID.
+- Authentication status.
+- Database connection status.
+- Collections created.
+- Seed data summary.
+- Role provisioning instructions.
+- Security implementation summary.
+- Test results.
+- Remaining limitations.
+- Hosting status.
+- Actual shareable website URL, if successfully deployed.
+
+## FINAL INSTRUCTION
+
+Start by inspecting the current Google AI Studio environment and available Firebase integration.
+
+Then create a clear implementation plan and begin execution.
+
+**Build GreenFest as a real, connected, data-driven application—not a visual prototype.**
+
+The highest priority is correct Firebase integration, reliable database operations, secure role-based access, real-time data synchronization, prevention of accidental data loss, and a working participant-to-volunteer-to-leaderboard workflow.
+
+Do not stop at the plan. Implement, test, fix, verify, and prepare the application for demonstration.

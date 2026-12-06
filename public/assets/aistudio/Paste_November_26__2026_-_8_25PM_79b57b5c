@@ -1,0 +1,1235 @@
+# GREENFEST — COMPLETE PRODUCTION-QUALITY APPLICATION, DATABASE, WORKFLOW & DASHBOARD REMEDIATION
+
+Act as a principal full-stack software architect, senior React/TypeScript engineer, Firebase/Firestore specialist, database designer, application security engineer, and QA engineer.
+
+Your task is to inspect, repair, complete, and improve the EXISTING GreenFest application. This is not a request to create a new prototype or redesign only the frontend. The primary requirement is that the entire application works correctly with its real Firebase Authentication and Firestore database, with consistent data, secure role-based access, accurate statistics, and real-time updates.
+
+Do not start coding blindly. First audit the existing implementation, database structure, authentication, Firestore rules, data relationships, services, components, routes, and tests. Then prepare an implementation plan and execute it carefully.
+
+---
+
+# PART 1 — NON-NEGOTIABLE PROJECT REQUIREMENTS
+
+## 1.1 Preserve the existing Firebase project
+
+Use the existing project and database:
+
+- Firebase Project ID: `utilitarian-dominion-3bpf3`
+- Firestore Database ID: `ai-studio-853ea243-c0d3-4b8a-a498-955241de40e4`
+- Existing Super Admin email: `www.gamingstsr1000@gmail.com`
+- Existing demo dataset ID: `greenfest_demo_2027_v1`
+
+Requirements:
+
+- Do not create another Firebase project.
+- Do not create another Firestore database.
+- Do not reset, clear, overwrite, or delete existing real data.
+- Do not replace the existing backend with mock data.
+- Preserve existing working features and database records.
+- Reuse existing collections and documents whenever possible.
+- Make database migrations backward-compatible where feasible.
+- Do not introduce unnecessary duplicate collections.
+- Do not silently change the meaning of existing fields.
+- Do not create duplicate user profiles, role records, contributions, or points transactions.
+
+## 1.2 Free-tier constraint
+
+The application must remain compatible with Firebase Spark.
+
+Do not introduce:
+- Cloud Functions
+- Firebase Admin SDK
+- Cloud Run
+- Paid third-party APIs
+- Paid authentication services
+- Firebase Storage if it requires upgrading the project
+- Any feature that silently requires Blaze billing
+
+Use the Firebase client SDK and existing Firebase services.
+
+IMPORTANT: Do not pretend client-side code is a trusted backend. If a security requirement cannot be fully guaranteed using Firestore Security Rules and the Spark-compatible architecture, explicitly explain the limitation and implement the safest possible alternative.
+
+## 1.3 Existing application must remain intact
+
+Before changing anything, inspect:
+
+- `package.json`
+- Firebase configuration
+- Firebase client initialization
+- `AuthContext`
+- Role and permission services
+- All Firestore service files
+- All existing Firestore collections and document structures
+- `firestore.rules`
+- Firestore indexes
+- All dashboard routes
+- Participant portal
+- Volunteer portal
+- Admin and Super Admin portal
+- Existing demo seed and cleanup logic
+- Existing tests
+
+Create a list of existing features and mark each as:
+- Working
+- Partially working
+- Broken
+- Missing
+- Needs security improvement
+
+Do not remove existing functionality just because it is inconvenient to maintain.
+
+---
+
+# PART 2 — AUTHENTICATION AND ROLE MANAGEMENT
+
+## 2.1 Fix Super Admin role detection
+
+The account:
+
+`www.gamingstsr1000@gmail.com`
+
+can log in, but the application does not correctly display its Super Admin role.
+
+Investigate and fix the root cause.
+
+Check:
+- Firebase Authentication user state
+- Email verification state
+- `AuthContext`
+- User profile creation
+- `userRoles/{uid}`
+- Super Admin bootstrap logic
+- Role resolution order
+- Protected routes
+- Dashboard navigation
+- Role loading state
+
+Requirements:
+
+1. Recognize the configured Super Admin account only after successful authentication and email verification.
+2. Ensure the Super Admin role is resolved consistently.
+3. Do not depend exclusively on a missing `userRoles/{uid}` document if the existing verified bootstrap mechanism is designed to recognize the Super Admin.
+4. Do not grant privileged access based on frontend-only logic.
+5. Display the correct role in the navbar, profile, dashboard, and role management interface.
+6. Do not briefly show the wrong role while authentication is loading.
+7. Ensure logout/login does not break role resolution.
+8. Prevent duplicate user or role documents.
+9. Ensure normal users cannot modify their own role.
+
+Do not merely change the displayed text. Fix actual authorization and role resolution.
+
+## 2.2 Role definitions
+
+Implement and preserve these roles:
+
+- Public Visitor
+- Participant
+- Volunteer
+- Waste Manager
+- Admin
+- Super Admin
+
+Use one consistent role model throughout the application.
+
+Define clear permissions for each role. Do not create conflicting role checks in different components.
+
+A user may have additional authorized responsibilities only if the existing architecture explicitly supports them. Never allow a normal user to grant themselves additional roles.
+
+## 2.3 Separate registration pages
+
+The landing page must provide two separate registration options.
+
+### A. Participant Registration
+
+Fields:
+- Full name
+- Email
+- Password
+- Confirm password
+- University
+- Department
+- Student ID, if applicable
+- Terms and privacy consent
+
+On registration:
+- Create Firebase Authentication account.
+- Send email verification.
+- Create the user profile in Firestore.
+- Assign the Participant role.
+- Set account status correctly.
+- Initialize points to zero.
+- Initialize contribution counters to zero.
+
+A Participant must never be able to assign themselves another role.
+
+### B. Volunteer Registration
+
+Provide a separate Volunteer Application page.
+
+Fields:
+- Full name
+- Email
+- Password
+- Confirm password
+- University
+- Department
+- Student ID
+- Phone number
+- Experience or motivation
+- Preferred station or area
+
+On submission:
+- Create Firebase Authentication account.
+- Send email verification.
+- Create the user profile.
+- Create a Volunteer Application with status `pending`.
+- Do not immediately grant active Volunteer permissions.
+
+Super Admin or an authorized Admin must be able to:
+- Review applications.
+- Approve applications.
+- Reject applications with a reason.
+- View application history.
+- See the applicant's information.
+- See who approved or rejected the application.
+- See the action timestamp.
+
+Only an approved application may receive the active Volunteer role.
+
+Do not allow applicants to change their own application status.
+
+---
+
+# PART 3 — LANDING PAGE AND APPLICATION NAVIGATION
+
+The application must provide consistent navigation.
+
+Add:
+- GreenFest logo linking to the landing page.
+- Home link in public navigation.
+- Back to Home on Login.
+- Back to Home on Participant Registration.
+- Back to Home on Volunteer Registration.
+- Home option in authenticated navigation.
+- Appropriate dashboard navigation based on role.
+- Breadcrumbs or back navigation on secondary pages.
+
+The landing page must remain publicly accessible.
+
+Ensure all navigation works on desktop and mobile.
+
+Do not break existing protected routes or redirect users incorrectly.
+
+---
+
+# PART 4 — COMPLETE CONTRIBUTION WORKFLOW
+
+This is the core business workflow.
+
+The required flow is:
+
+**Participant submits → Volunteer verifies → Super Admin reviews → Final approval → Points and Leaderboard update**
+
+A Volunteer verification is NOT the same as final approval.
+
+A contribution must not appear as an approved, points-earning contribution before Super Admin final approval.
+
+## 4.1 Participant submits a contribution
+
+The Participant submits:
+
+- Waste category
+- Claimed weight
+- University
+- Department, where applicable
+- Team, where applicable
+- Station/location
+- Submission date and time
+- Description
+- Evidence reference, if supported by the existing architecture
+
+Create a contribution record with:
+
+`status: pending_volunteer_verification`
+
+Store:
+- `participant_id`
+- `university_id`
+- `team_id`, if applicable
+- `waste_category`
+- `claimed_weight`
+- `station_id`
+- `description`
+- `submitted_at`
+- `status`
+- `is_demo_seed`
+- `dataset_id`, where applicable
+
+The Participant must be able to:
+- Submit a contribution.
+- View all personal submissions.
+- View submission details.
+- See the current verification status.
+- See rejection reasons.
+- See the full approval history.
+- See the verified weight.
+- See points earned after final approval.
+
+Prevent duplicate submissions caused by accidental repeated clicks.
+
+## 4.2 Volunteer verification queue
+
+Create a dedicated Volunteer Verification Queue.
+
+Only approved Volunteers and authorized staff can access it.
+
+The Volunteer should see:
+- Pending submissions.
+- Participant name and profile.
+- University and department.
+- Claimed waste category.
+- Claimed weight.
+- Station and submission time.
+- Available evidence.
+- Previous verification history, where applicable.
+
+The Volunteer can:
+- Verify a contribution.
+- Enter actual verified weight.
+- Confirm or correct the category, if permitted.
+- Add verification notes.
+- Reject with a mandatory reason.
+
+Record:
+- `verified_by`
+- `verified_at`
+- `verified_weight`
+- `verified_category`
+- `verification_notes`
+- `verification_status`
+
+After verification:
+
+`status: pending_admin_review`
+
+After rejection:
+
+`status: rejected_by_volunteer`
+
+A Volunteer cannot:
+- Verify their own contribution.
+- Award points directly.
+- Approve a contribution at the Super Admin stage.
+- Modify another Volunteer’s completed verification without an authorized correction process.
+
+## 4.3 Super Admin final review
+
+Create a dedicated Super Admin Contribution Review section.
+
+It must show:
+- Pending review count.
+- Participant information.
+- Volunteer verification information.
+- Claimed versus verified weight.
+- Waste category.
+- Evidence.
+- Volunteer notes.
+- Verification timestamp.
+- Submission history.
+
+Super Admin actions:
+
+- Approve.
+- Reject with mandatory reason.
+- Return for re-verification.
+
+When returned, preserve the previous verification history.
+
+When rejected:
+- Set `status: rejected_by_admin`.
+- Record `rejected_by`.
+- Record `rejected_at`.
+- Record the rejection reason.
+- Award no points.
+
+When approved:
+- Set `status: approved`.
+- Record `approved_by`.
+- Record `approved_at`.
+- Calculate the final points using the configured points policy.
+- Create exactly one points ledger transaction.
+- Update participant statistics.
+- Update team statistics if applicable.
+- Update the public leaderboard.
+- Update public statistics.
+- Update relevant waste inventory or other applicable records according to the existing business logic.
+
+All these updates must be logically consistent.
+
+Do not allow repeated clicks or replayed approval requests to award points twice.
+
+---
+
+# PART 5 — PARTICIPANT PROFILE, CONTRIBUTION HISTORY AND RANKING
+
+This section is mandatory.
+
+Every Participant must have a meaningful personal dashboard.
+
+## 5.1 Participant dashboard overview
+
+Show:
+
+- Total approved contributions.
+- Total verified waste weight.
+- Total points earned.
+- Current leaderboard rank.
+- Number of pending submissions.
+- Number of submissions awaiting final review.
+- Number of rejected submissions.
+- Number of approved submissions.
+
+Only finally approved contributions count toward approved totals, points, and ranking.
+
+Pending and rejected contributions must never inflate approved statistics.
+
+## 5.2 Participant contribution history
+
+Create a complete contribution history list.
+
+For each contribution, show:
+
+- Contribution ID or reference.
+- Waste category.
+- Claimed weight.
+- Verified weight.
+- Submission date.
+- Station/location.
+- Volunteer who verified it.
+- Verification result.
+- Super Admin who reviewed it.
+- Final approval result.
+- Points awarded.
+- Current status.
+
+Provide filters:
+- All
+- Pending Volunteer Verification
+- Pending Admin Review
+- Approved
+- Rejected
+- Returned for Re-verification
+
+Allow users to open a contribution and view its complete history.
+
+## 5.3 Participant waste breakdown
+
+Show how much waste the Participant has contributed by category.
+
+For example:
+- Plastic: total approved weight.
+- Paper: total approved weight.
+- Metal: total approved weight.
+- Glass: total approved weight.
+- Organic: total approved weight.
+- Other categories configured by the system.
+
+Display:
+- Category-wise approved weight.
+- Category-wise approved contribution count.
+- Total approved weight.
+- Total approved contribution count.
+
+Use charts only when they accurately represent real Firestore data.
+
+Never count pending or rejected contributions as approved waste.
+
+## 5.4 Participant points history
+
+Create a points transaction history.
+
+Each entry must show:
+- Related contribution.
+- Points earned.
+- Transaction type.
+- Date and time.
+- Approval reference.
+
+The displayed total points must match the points ledger.
+
+Do not use an unrelated hardcoded points value.
+
+## 5.5 Participant ranking
+
+Show:
+- Current rank.
+- Current points.
+- Participants immediately above and below, where appropriate.
+- Total number of ranked Participants.
+- Ranking changes, if historical ranking data exists.
+
+Ranking must use approved points only.
+
+Define a consistent tie-breaking rule, such as:
+1. Higher approved points.
+2. Higher approved verified waste weight.
+3. Earlier timestamp of reaching the score, if available.
+
+Use the same ranking logic in every leaderboard and dashboard.
+
+---
+
+# PART 6 — VOLUNTEER DASHBOARD AND VERIFICATION HISTORY
+
+This is also mandatory.
+
+A Volunteer must be able to see not only pending work but also their completed work.
+
+## 6.1 Volunteer dashboard overview
+
+Show:
+
+- Assigned station.
+- Current shift, if applicable.
+- Pending verification count.
+- Total verified submissions.
+- Total accepted submissions.
+- Total rejected submissions.
+- Total verified waste weight.
+- Recent verification activity.
+
+These statistics must come from actual Firestore records.
+
+## 6.2 Volunteer verification history
+
+Create a dedicated `My Verifications` page.
+
+Show every contribution that the logged-in Volunteer has verified.
+
+For each entry:
+- Contribution reference.
+- Participant name.
+- Participant university.
+- Waste category.
+- Claimed weight.
+- Verified weight.
+- Verification result.
+- Verification notes.
+- Verification date and time.
+- Final Super Admin decision, if available.
+- Final decision date.
+- Whether the contribution ultimately earned points.
+
+Provide filters:
+- All
+- Accepted / Verified
+- Rejected
+- Awaiting Super Admin Review
+- Approved by Super Admin
+- Rejected by Super Admin
+- Returned for Re-verification
+
+A Volunteer must be able to open a completed record and see its final outcome.
+
+Do not allow Volunteers to modify completed records merely to improve their statistics.
+
+## 6.3 Volunteer performance
+
+Show accurate statistics:
+- Total verifications.
+- Verified and accepted count.
+- Rejected count.
+- Pending final review count.
+- Total verified weight.
+- Verification activity over time.
+
+Do not calculate misleading performance scores or reward Volunteers merely for approving more submissions.
+
+Make it clear that Volunteer verification and Super Admin final approval are separate actions.
+
+## 6.4 Super Admin Volunteer overview
+
+Super Admin must be able to view:
+- All Volunteers.
+- Volunteer application status.
+- Assigned stations.
+- Shift information.
+- Total verifications.
+- Accepted/rejected counts.
+- Recent verification activity.
+- Individual Volunteer history.
+
+Super Admin must be able to investigate who verified a particular contribution.
+
+---
+
+# PART 7 — PUBLIC LEADERBOARD AND APPROVAL-DRIVEN STATISTICS
+
+This is a critical requirement.
+
+## 7.1 Leaderboard visibility
+
+After Super Admin final approval:
+
+- The Participant's points must update.
+- The Participant's rank must update.
+- The public leaderboard must reflect the new score.
+- The Participant's contribution totals must update.
+- The team's score must update, if applicable.
+- Relevant public statistics must update.
+
+The Participant should appear on the public leaderboard once they have qualifying approved points, subject to the existing leaderboard visibility policy.
+
+Do not add a Participant to the leaderboard based only on a pending or Volunteer-verified contribution.
+
+## 7.2 Leaderboard entries
+
+Display:
+- Rank.
+- Participant name.
+- University.
+- Department, where appropriate.
+- Team, where applicable.
+- Approved points.
+- Approved contribution count.
+- Total approved waste weight.
+
+Add:
+- Top Participants.
+- Search.
+- University filter.
+- Department filter, if appropriate.
+- Team filter, if appropriate.
+- Pagination or efficient query limits.
+
+Keep the ranking logic consistent across all pages.
+
+## 7.3 Team leaderboard
+
+If team participation is enabled, show:
+- Team name.
+- University.
+- Approved team points.
+- Approved contribution count.
+- Approved waste weight.
+- Team rank.
+
+Only contributions that have completed final approval can affect team totals.
+
+## 7.4 Real-time updates
+
+Use Firestore `onSnapshot` or the existing real-time subscription architecture.
+
+When Super Admin approves a contribution:
+- Participant dashboard updates.
+- Public leaderboard updates.
+- Team leaderboard updates.
+- Super Admin statistics update.
+- Volunteer verification history displays the final decision.
+
+Avoid requiring users to refresh the page manually.
+
+Clean up subscriptions correctly to prevent memory leaks and duplicate listeners.
+
+---
+
+# PART 8 — DEMO DATA VISUAL IDENTIFICATION
+
+The current interface displays the word `DEMO` beside demo records.
+
+Replace the visible text badge with a small, consistent icon.
+
+Recommended visual:
+
+`◇` — a small diamond indicator.
+
+Requirements:
+
+1. Show the diamond icon beside demo-generated records in tables, cards, lists, profile history, leaderboard entries, and dashboards where applicable.
+2. Do not display the literal word `DEMO` in the ordinary UI.
+3. Provide a tooltip or accessible label explaining that the icon indicates sample/demo data.
+4. Keep the icon visually subtle and consistent.
+5. Real user records must not display the icon.
+6. Do not infer demo status from a person's name, email, or university.
+7. Use actual database metadata.
+
+Keep these metadata fields:
+
+- `is_demo_seed: true/false`
+- `dataset_id: greenfest_demo_2027_v1`, where applicable
+- `seed_version`
+- Other existing demo metadata, if present
+
+The icon is only a visual representation. It must not replace the database metadata.
+
+## Demo data isolation
+
+Ensure:
+- Demo data and real user data are distinguishable in the database.
+- Demo records never overwrite real records.
+- Demo cleanup only targets records explicitly marked as demo seed and belonging to the expected dataset.
+- Real Participants, Volunteers, contributions, points, audit logs, and role records are never removed by demo cleanup.
+- Demo records are included or excluded from statistics according to an explicit, consistent policy.
+
+Recommended policy:
+- Public demo views may display demo data with the diamond indicator.
+- Real operational analytics should provide a clear option to exclude demo records.
+- Production ranking must not allow demo Participants to distort real competition results unless an explicitly configured demo leaderboard is being shown.
+- Never mix demo and real totals without clearly identifying the scope.
+
+Update all relevant components so the indicator is consistent everywhere.
+
+---
+
+# PART 9 — ADMIN AND SUPER ADMIN MANAGEMENT
+
+Provide a complete administrative experience.
+
+Super Admin dashboard must include:
+
+1. Overview
+2. Participants
+3. Volunteers
+4. Volunteer Applications
+5. Contribution Review
+6. Leaderboard
+7. Teams
+8. Universities
+9. Stations
+10. Shifts and Attendance
+11. Waste Categories
+12. Waste Inventory
+13. Rewards
+14. Reward Claims
+15. Announcements
+16. Tickets
+17. Incidents
+18. Reports and Analytics
+19. Audit Logs
+20. Roles and Permissions
+21. Demo Dataset Management
+22. System Settings
+
+For each section:
+- Use actual Firestore data.
+- Implement real CRUD operations where authorized.
+- Implement proper loading and error states.
+- Implement search, filters, pagination, and sorting where useful.
+- Protect destructive actions.
+- Record administrative changes in audit logs.
+
+Admins must not gain Super Admin-only permissions.
+
+---
+
+# PART 10 — DATABASE DESIGN AND DATA INTEGRITY
+
+Inspect the existing schema before adding or modifying collections.
+
+Use the existing schema where possible. Do not create redundant collections simply to make frontend development easier.
+
+Review the following logical entities and map them to the existing Firestore structure:
+
+- universities
+- users
+- userRoles
+- volunteerApplications
+- teams
+- stations
+- contributions
+- verification history
+- shifts
+- attendance
+- rewardCatalog
+- rewardClaims
+- rewardLedger
+- pointsLedger
+- announcements
+- tickets
+- incidents
+- inventory
+- handovers
+- auditLogs
+- publicLeaderboard
+- publicStats
+- system
+- qrTokens
+- notifications, if needed
+
+Do not create a collection if the same information is already represented safely in an existing collection.
+
+## 10.1 Relationships
+
+Maintain correct references between:
+
+- User and University
+- User and Team
+- User and Role
+- Volunteer and Station
+- Volunteer and Shift
+- Participant and Contribution
+- Contribution and Volunteer Verification
+- Contribution and Super Admin Review
+- Contribution and Points Ledger
+- Participant and Leaderboard
+- Team and Leaderboard
+- Reward Claim and Points Ledger
+- Inventory and Waste Handover
+
+Use stable document IDs and references.
+
+Do not rely on display names as unique identifiers.
+
+## 10.2 Contribution status model
+
+Use one consistent status model throughout the app.
+
+Recommended states:
+
+- `pending_volunteer_verification`
+- `pending_admin_review`
+- `rejected_by_volunteer`
+- `approved`
+- `rejected_by_admin`
+- `returned_for_reverification`
+
+Define allowed transitions explicitly.
+
+Prevent invalid transitions.
+
+Preserve the complete action history rather than overwriting previous decisions.
+
+## 10.3 Points ledger
+
+Every points award must have:
+- Unique transaction ID.
+- Participant UID.
+- Contribution ID.
+- Points amount.
+- Transaction type.
+- Approval reference.
+- Actor or authorized approval reference.
+- Timestamp.
+- Dataset metadata, if demo data.
+
+Enforce one successful award per contribution.
+
+A repeated approval must not create another points transaction.
+
+The Participant's displayed points must reconcile with the points ledger.
+
+## 10.4 Aggregate consistency
+
+Review how the following are updated:
+
+- User total points
+- User approved contribution count
+- User approved waste weight
+- Team total points
+- Team contribution count
+- Team waste weight
+- Public leaderboard
+- Public statistics
+
+Do not let separate components calculate different totals using different business logic.
+
+Define a single source of truth and a consistent aggregation policy.
+
+Where materialized summary documents are used, ensure they can be reconciled with their source records.
+
+Document any Spark-only limitations around cross-document atomicity and malicious clients.
+
+## 10.5 Firestore queries and indexes
+
+Inspect every important query.
+
+Ensure:
+- Queries are compatible with Firestore security rules.
+- Required composite indexes are defined.
+- Pagination is efficient.
+- Real-time subscriptions are scoped.
+- No unnecessary full-collection reads occur.
+- No unbounded listeners are used for large datasets.
+- No frontend query exposes unauthorized personal data.
+
+Provide required index definitions in `firestore.indexes.json` where appropriate.
+
+---
+
+# PART 11 — FIRESTORE SECURITY RULES
+
+Review the entire existing `firestore.rules` file.
+
+Do not weaken rules to make frontend operations succeed.
+
+Enforce:
+
+- Authentication requirements.
+- Email verification where appropriate.
+- Role-based access.
+- Participant ownership.
+- Volunteer verification permissions.
+- Super Admin final approval permissions.
+- Role assignment restrictions.
+- Immutable audit logs.
+- Points ledger protections.
+- Contribution status transitions.
+- Demo cleanup restrictions.
+- Reward stock protections.
+- User profile field restrictions.
+
+Specifically test:
+
+1. Participant cannot verify their own contribution.
+2. Participant cannot change their role.
+3. Participant cannot award points.
+4. Volunteer cannot approve final contributions.
+5. Volunteer cannot verify their own contribution.
+6. Volunteer cannot modify another Volunteer’s completed verification.
+7. Admin cannot assign Super Admin.
+8. Only authorized Super Admin actions can grant privileged roles.
+9. Unauthenticated users cannot read private collections.
+10. Unauthorized users cannot write operational records.
+11. Demo cleanup cannot delete real records.
+12. A repeated approval cannot award points twice.
+13. Reward stock cannot be decremented through an unauthorized standalone update.
+
+Important Spark limitation:
+
+Firestore Rules cannot securely turn arbitrary client-side business logic into a trusted backend. They also have limits for enforcing consistency across many documents.
+
+If exact points calculations, cross-collection aggregate parity, or atomic multi-stage workflows cannot be fully guaranteed:
+- State the limitation.
+- Use the safest available Firestore transaction and security-rule design.
+- Restrict privileged roles to trusted staff.
+- Keep immutable audit records.
+- Do not claim complete protection against a malicious privileged client.
+
+Do not silently introduce a paid backend.
+
+---
+
+# PART 12 — OTHER EXISTING FEATURES
+
+Do not forget the rest of the GreenFest platform.
+
+Inspect and preserve the implementation of:
+
+## Teams
+- Team creation and management.
+- Join/leave workflows.
+- Team membership.
+- Team contribution totals.
+- Team leaderboard.
+
+## Stations and Volunteers
+- Station management.
+- Volunteer assignments.
+- Shifts.
+- Attendance.
+- Station-specific verification queue.
+
+## Waste Management
+- Waste inventory.
+- Waste categories.
+- Collection records.
+- Sorting.
+- Handover records.
+- Waste Manager dashboard.
+
+## Rewards
+- Reward catalog.
+- Available quantity.
+- Reward claims.
+- Claim approval/rejection.
+- Points deduction/refund.
+- Transaction history.
+
+## Communication
+- Announcements.
+- Tickets.
+- Incidents.
+- Notifications.
+
+## Maps
+- Use Leaflet and OpenStreetMap where already implemented.
+- Display stations and relevant locations.
+- Provide university dropdown and search.
+- Keep map data connected to Firestore where applicable.
+
+## Reports
+- Contribution reports.
+- Waste category breakdown.
+- Participant rankings.
+- Volunteer activity.
+- University comparison.
+- Team comparison.
+- CSV export where implemented.
+
+Do not mark a feature complete just because its page exists. Verify the real database operations and permissions.
+
+---
+
+# PART 13 — REAL-TIME DATABASE BEHAVIOR
+
+The database must be the actual source of truth.
+
+All important pages must use real Firestore data.
+
+Use the existing Firebase client and service architecture.
+
+Verify:
+- New registrations create actual user records.
+- Volunteer applications are saved.
+- Participant submissions are saved.
+- Volunteer verification changes actual status.
+- Super Admin approval changes actual status.
+- Points ledger updates correctly.
+- Participant dashboard updates.
+- Volunteer verification history updates.
+- Leaderboard updates.
+- Team statistics update.
+- Admin statistics update.
+
+Use `onSnapshot` for appropriate live views.
+
+Ensure:
+- Loading indicators appear while data is loading.
+- Empty states are useful.
+- Permission errors are handled.
+- Failed writes do not falsely show success.
+- Optimistic UI does not permanently display an operation that failed in Firestore.
+- Listeners are unsubscribed correctly.
+
+Never replace a failed Firestore request with fake local data while pretending the operation succeeded.
+
+---
+
+# PART 14 — TESTING AND QUALITY ASSURANCE
+
+Testing is mandatory.
+
+Do not report completion based only on a successful build.
+
+## 14.1 Static checks
+
+Run:
+- TypeScript type checking.
+- ESLint.
+- Production build.
+- Existing unit tests.
+- Existing Firestore Rules tests.
+
+Fix actual errors.
+
+Do not hide errors with `any`, ignored TypeScript checks, disabled lint rules, or broad catch blocks.
+
+## 14.2 Authentication tests
+
+Test:
+- Super Admin login.
+- Correct Super Admin role display.
+- Participant registration.
+- Volunteer registration.
+- Email verification.
+- Volunteer application approval.
+- Volunteer application rejection.
+- Logout/login.
+- Unauthorized role escalation.
+
+## 14.3 Complete workflow test
+
+Test the complete sequence:
+
+1. Participant registers.
+2. Participant submits a contribution.
+3. Volunteer sees the submission.
+4. Participant cannot verify it.
+5. Volunteer verifies another Participant’s contribution.
+6. Verified contribution appears in Super Admin review.
+7. Super Admin approves.
+8. Points are awarded exactly once.
+9. Participant dashboard updates.
+10. Participant contribution history updates.
+11. Participant waste breakdown updates.
+12. Participant rank updates.
+13. Public leaderboard updates.
+14. Team statistics update, if applicable.
+15. Volunteer verification history shows the completed record.
+16. Super Admin can see the full action history.
+
+Also test:
+- Volunteer rejection.
+- Super Admin rejection.
+- Return for re-verification.
+- Duplicate approval.
+- Duplicate submission.
+- Failed network requests.
+
+## 14.4 Real-time testing
+
+Where possible, use separate authenticated browser sessions:
+
+- Session A: Participant
+- Session B: Volunteer
+- Session C: Super Admin
+
+Verify that updates appear without refreshing pages.
+
+## 14.5 Data integrity tests
+
+Verify:
+- Points ledger equals the Participant's displayed points.
+- Approved contribution count matches actual approved contributions.
+- Approved waste totals match actual verified weights.
+- Leaderboard ranking follows one consistent rule.
+- Team aggregates match qualifying approved contributions.
+- Volunteer verification history matches contributions actually verified by that Volunteer.
+- Demo data is excluded or included according to the selected reporting scope.
+- Real and demo records are never accidentally mixed.
+
+## 14.6 Report tests honestly
+
+Clearly distinguish:
+- Static checks
+- Unit tests
+- Firestore Rules tests
+- Live Firebase SDK probes
+- Authenticated browser tests
+- Multi-session real-time tests
+
+If you cannot perform an authenticated browser test, say so.
+
+Never fabricate test results.
+
+---
+
+# PART 15 — DEPLOYMENT AND DESTRUCTIVE ACTION SAFETY
+
+Do not deploy Firebase Hosting automatically.
+
+Do not deploy Firestore rules or indexes automatically.
+
+Do not reset the database.
+
+Do not seed or clean demo data automatically.
+
+Do not delete any real data.
+
+Do not merge or push external GitHub changes without authorization.
+
+Before any deployment:
+1. Show the exact changes.
+2. Explain their impact.
+3. Identify any possible risk.
+4. Ask for explicit authorization.
+
+Protect destructive actions with:
+- Confirmation dialogs.
+- Typed confirmation for high-impact operations.
+- Soft deletion where appropriate.
+- Audit logging.
+- Undo/recovery where feasible.
+- Duplicate-action prevention.
+- Unsaved changes warnings.
+
+---
+
+# PART 16 — REQUIRED FINAL REPORT
+
+After implementation, provide a detailed report with:
+
+## A. Authentication
+- Root cause of the Super Admin role issue.
+- Actual fix.
+- Participant registration result.
+- Volunteer registration result.
+- Volunteer approval result.
+
+## B. Contribution Workflow
+- Participant submission.
+- Volunteer verification.
+- Super Admin review.
+- Final approval/rejection.
+- Points awarding.
+
+## C. Participant Dashboard
+- Contribution history.
+- Waste category breakdown.
+- Points history.
+- Current ranking.
+- Leaderboard visibility.
+
+## D. Volunteer Dashboard
+- Pending verification queue.
+- Completed verification list.
+- Accepted/rejected records.
+- Final Super Admin decisions.
+- Volunteer statistics.
+
+## E. Leaderboard
+- Approval-driven ranking.
+- Participant totals.
+- Team totals.
+- Real-time behavior.
+
+## F. Demo Data
+- Icon implementation.
+- Metadata preservation.
+- Separation from real data.
+- Reporting inclusion/exclusion policy.
+
+## G. Database
+- Collections reused.
+- Collections modified.
+- Collections added, with reasons.
+- Fields changed.
+- Indexes required.
+- Data migration details.
+- Data integrity checks.
+
+## H. Security
+- Firestore Rules changes.
+- Authorization tests.
+- Remaining Spark limitations.
+
+## I. QA
+- Exact test commands.
+- Exact test results.
+- Tests not performed.
+- Remaining issues.
+
+## J. Deployment
+- What is ready.
+- What is not deployed.
+- What requires authorization.
+
+Do not claim that a feature works merely because its UI is visible.
+
+Do not claim that data is live unless it has been verified against the actual Firebase database.
+
+Do not claim that security is complete unless the relevant authorization tests have passed.
+
+---
+
+# FINAL IMPLEMENTATION PRIORITY
+
+Work in this order:
+
+1. Existing project and database audit.
+2. Authentication and Super Admin role resolution.
+3. Role model and registration.
+4. Firestore schema and security rules.
+5. Participant contribution submission.
+6. Volunteer verification and history.
+7. Super Admin final review.
+8. Points ledger and data consistency.
+9. Participant dashboard and contribution history.
+10. Volunteer dashboard and performance history.
+11. Leaderboard and ranking.
+12. Real-time updates.
+13. Demo icon and data isolation.
+14. Other existing features and dashboards.
+15. Testing and final audit.
+
+**Final instruction:** Build a coherent, database-backed GreenFest platform. Every role, page, list, statistic, ranking, and workflow must reflect the same underlying Firestore records and business rules. Prioritize data integrity, authorization, and correct calculations over visual appearance. Do not fabricate successful operations or test results.
