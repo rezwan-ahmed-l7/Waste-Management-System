@@ -4,6 +4,8 @@ A DBMS-first full-stack operational platform to coordinate waste reporting, sche
 
 > **Status:** Implementation is in progress on `docs/project-blueprint`. Do not merge into `main` until all work and verification are complete and the owner approves.
 
+# Live in https://greenfest-baust-2027.ai.studio/
+
 ## Product goals
 - Let attendees and staff report waste issues with location, category, description, and optional photo.
 - Convert reviewed reports and planned cleaning rounds into assigned collection tasks.
