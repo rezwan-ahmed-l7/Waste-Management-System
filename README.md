@@ -1,88 +1,223 @@
-# BAUST CSE Fest Waste Management System
+# GreenFest - BAUST CSE Fest 2027
 
-A DBMS-first full-stack operational platform to coordinate waste reporting, scheduled cleaning, collection, segregation, recycling, disposal, and event-level reporting for BAUST CSE Fest.
+GreenFest is a role-based campus waste-management and sustainability platform built for the BAUST CSE Fest. It combines public campaign information, waste contribution tracking, volunteer verification, team leaderboards, rewards, station operations, and administrative controls in a React single-page application backed by Firebase.
 
-> **Status:** Implementation is in progress on `docs/project-blueprint`. Do not merge into `main` until all work and verification are complete and the owner approves.
+**Live application:** https://greenfest-baust-2027.ai.studio/
 
-# Live in https://greenfest-baust-2027.ai.studio/
+## Features
 
-## Product goals
-- Let attendees and staff report waste issues with location, category, description, and optional photo.
-- Convert reviewed reports and planned cleaning rounds into assigned collection tasks.
-- Coordinate volunteers and teams with clear task ownership and deadlines.
-- Verify collection evidence and weight before including it in official totals.
-- Track segregation, recycling, final disposal, and material balances.
-- Give managers and organizers role-appropriate operational dashboards and a final fest report.
+### Public
+- Campus waste station map with Leaflet and OpenStreetMap
+- Live station status, public statistics, and leaderboard
+- Announcements and waste-sorting guide
+- Public issue reporting
+- English and Bangla interface support
+- Light and dark themes
 
-## Main roles
-Administrator · Fest Organizer · Waste Manager · Team Lead · Volunteer/Collector · Reporter (student, guest, teacher, or staff).
+### Participants
+- Email/password or Google registration and sign-in
+- Submit waste contributions with weight and station details
+- Track contribution status and points
+- View personal history and team progress
+- Apply for volunteer access
+- Browse and claim available rewards
+- Open and track support tickets
 
-## Core modules
-1. Authentication, profiles, roles, and permissions.
-2. Anonymous waste reporting, secure tracking, review, duplicate handling, and status tracking.
-3. Fest zones, areas, and waste-bin inventory.
-4. Scheduled cleaning rounds and report-driven collection tasks.
-5. Teams, volunteer assignments, workload, and progress.
-6. Collection evidence, weight, verification, segregation, recycling, and disposal.
-7. In-app notifications and announcements.
-8. Dashboards, analytics, date-scoped printable final fest report, CSV export, and audit logs.
+### Volunteers
+- Review contributions at assigned stations
+- Stage 1 verification or rejection
+- Check in and out of scheduled shifts
+- Report station incidents
+- View personal verification history
 
-Advanced QR, live map, SMS/WhatsApp, offline sync, IoT, and AI classification are deferred until core operations are stable.
+### Administrators
+- Approve volunteer applications and assign stations
+- Manage stations, shifts, rewards, announcements, and teams
+- Review reward claims and contribution workflows
+- Monitor inventory and recycling handovers
+- Manage account status and role assignments
+- Export operational data and inspect audit logs
 
-## Planned stack
-Node.js 24.x · TypeScript · Next.js (web) · Express 5 (API) · PostgreSQL · parameterized SQL via pg · server-managed sessions · Vitest/Supertest · GitHub Actions (API/database regression and concurrent-allocation verification; browser E2E remains a hardening gate).
+### Super Administrators
+- Configure point rules and platform settings
+- Manage universities and role assignments
+- Finalize contribution approvals
+- Seed or clear demo data
+- Inspect the audit trail
 
-Direct dependency versions are pinned in workspace manifests. The npm lockfile is committed and clean-install verification runs in CI. The API is the business-rule and authorization boundary. The first release uses a modular monolith, not microservices.
+## Technology Stack
 
-## Documentation (five files maximum)
-- [Project Specification](docs/PROJECT_SPECIFICATION.md) — scope, roles, requirements, workflows, business rules, acceptance criteria.
-- [System Architecture](docs/SYSTEM_ARCHITECTURE.md) — application boundaries, API conventions, security, configuration, operations.
-- [Database Design](docs/DATABASE_DESIGN.md) — entities, relationships, constraints, indexes, transactions, data lifecycle.
-- [Implementation Plan](docs/IMPLEMENTATION_PLAN.md) — phases, dependencies, quality gates, agent rules, progress.
-- This README — overview, setup entry point, and current status.
+- React 19
+- TypeScript
+- Vite 8
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Hosting
+- Leaflet and OpenStreetMap
+- Recharts
+- Tailwind CSS v4
+- Lucide React
 
-## Database-first workflow
-The PostgreSQL schema is maintained in `database/001_schema.sql`. Create a local `waste_management` database, apply the schema with `psql -v ON_ERROR_STOP=1 -d waste_management -f database/001_schema.sql`, then verify tables, constraints, views, and triggers using `database/README.md`.
+The application uses a Firebase client/serverless architecture. It does not use a separate Express API or PostgreSQL database. The browser communicates directly with Firebase, with Firestore Security Rules providing authorization boundaries.
 
-## Local setup
-Prerequisites: Node.js 24.x, npm, Git, PostgreSQL 15+, and Git Bash (for the grants helper). Run `npm ci`, create the `waste_management` database, and apply `database/001_schema.sql`. In Git Bash, set `POSTGRES_USER=postgres`, `POSTGRES_DB=waste_management`, `PGHOST=localhost`, `PGPASSWORD` (the local PostgreSQL superuser password), and a strong `APP_DB_PASSWORD`, then run `bash database/002_grants.sh`. Copy `.env.example` to `.env` and set `DATABASE_URL` to the `waste_app` role, `PRIVATE_STORAGE_DIR`, and `TRUST_PROXY_HOPS=0` for direct local development. Start the API with `npm run dev:api` and the web app with `npm run dev:web`. Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run db:verify`, and `npm run build`. Run `database/002_smoke_test.sql` for database integrity checks and `database/003_reporting_queries.sql` for the DBMS reporting-query suite.
+## Project Structure
 
-Never commit real credentials, session secrets, database passwords, or private user-uploaded files. Only placeholder values belong in .env.example.
+```text
+src/
+  components/       Shared UI, layout, map, dialogs, and form components
+  context/          Authentication and theme/language state
+  features/         Participant, volunteer, cleaner, and admin portals
+  pages/            Public routes and authentication pages
+  services/         Firebase Auth and Firestore operations
+  schemas/          Input validation
+  types/            Shared domain models
+  utils/            Campus, display, export, and workflow helpers
 
-## Production deployment starter
+docs/               Architecture, database, security, setup, and testing guides
+tests/              Platform, role architecture, and campus operation checks
+```
 
-A Docker Compose deployment is provided for a single Linux host with a DNS name. It runs PostgreSQL 16, the API, Next.js web app, private evidence volume, and Caddy-managed HTTPS.
+## Prerequisites
 
-1. Point the chosen domain's DNS A/AAAA records at the host and allow inbound TCP 80/443.
-2. Copy `.env.production.example` to `.env.production`. Set a long random URL-safe database password and a unique bootstrap administrator password; never commit this file.
-3. Validate configuration: `docker compose --env-file .env.production config --quiet`.
-4. Start: `docker compose --env-file .env.production up -d --build`. On a fresh PostgreSQL volume, `database/001_schema.sql` initializes the schema and `database/002_grants.sh` creates a non-superuser `waste_app` runtime role with DML-only grants.
-5. Create the first administrator once: `docker compose --env-file .env.production exec api npm run bootstrap:admin --workspace @waste/api`.
-6. Remove `BOOTSTRAP_ADMIN_PASSWORD` (and the email if desired) from `.env.production`, then restart the API: `docker compose --env-file .env.production up -d api`.
-7. Verify `https://DOMAIN/api/v1/ready`, sign in, configure fest dates/timezone, locations, categories, roles, teams and real processing destinations.
+- Node.js 20 or newer
+- npm
+- A Firebase project with Authentication and Cloud Firestore enabled
+- Firebase CLI for emulator and deployment workflows
 
-The API and web containers run as UID 1000 and are not published directly; Caddy terminates HTTPS and proxies `/api/*` to the API. PostgreSQL uses a superuser only for initialization/backup and a non-superuser `waste_app` role for runtime DML. PostgreSQL data and private evidence use separate persistent volumes. Run `bash scripts/backup-compose.sh` to archive both the database and private evidence with checksums; copy the result off-host and verify restore regularly. Use a URL-safe password for the interpolated database URL. This is a single-host deployment starter, not a substitute for host hardening, firewall policy, monitoring, off-host encrypted backups, or a production restore drill. The schema SQL is an initial-database bootstrap; existing volumes require reviewed forward migrations, never rerun the bootstrap script blindly.
+## Local Setup
 
-## Engineering principles
-- A screen is not a completed feature; the full business workflow must work.
-- Server-side authorization is mandatory; hiding a button is not security.
-- Validate all external input and protect state transitions with domain rules.
-- Use database constraints and transactions for important invariants.
-- Keep audit history for sensitive operational changes.
-- Test success, invalid input, denied permissions, and failure paths.
-- Documentation must describe real implemented behavior, not pretend features exist.
+1. Clone the repository and enter the project directory:
 
-## Verified delivery status
+   ```bash
+   git clone https://github.com/rezwan-ahmed-l7/Waste-Management-System.git
+   cd Waste-Management-System
+   ```
 
-- [x] Core single-fest application, PostgreSQL schema, API, public reporting portal and staff dashboard implemented.
-- [x] Authentication, session validation/revocation, server-side permission checks, user/role administration and last-administrator protection implemented.
-- [x] Report lifecycle, duplicate linking, public tracking, manager notes, private evidence uploads and evidence-review screens implemented.
-- [x] Location/category administration, teams, memberships, rounds, tasks, assignments, collection submissions and manager decisions implemented.
-- [x] Verified-only material batches, segregation, destinations, allocations and database balance guards implemented.
-- [x] In-app notifications, announcements, analytics, date-scoped printable final fest report, CSV exports, fest settings and audit-log screens implemented.
-- [x] CI passed on 2026-11-21 for commit `f879b7237e8e4e63cee4441e07be04ce5c561a58`: clean `npm ci`, `npm audit` (0 advisories), typecheck, lint, 17 Vitest tests, PostgreSQL 16 schema verification, database smoke tests, reporting SQL, PostgreSQL 16 dump/restore round-trip verification and production build.
-- [ ] Expand role/resource authorization and lifecycle regression coverage; add browser-level journeys.
-- [x] CI verifies PostgreSQL backup/restore and a two-connection concurrent-allocation race; a production restore drill and live host/domain deployment remain operator tasks.
-- [ ] Complete operational security review and confirm fest-specific settings, privacy/retention policy, hosting and persistent private storage before production use.
+2. Install dependencies:
 
-The core implementation is not a production deployment. Keep this branch unmerged until the remaining verification and operational gates are complete and the owner explicitly approves integration.
+   ```bash
+   npm install
+   ```
+
+3. Configure Firebase.
+
+   The repository includes `firebase-applet-config.json`, which is loaded by `src/services/firebase/client.ts`. For an independent Firebase project, update that file or the Firebase client configuration and ensure the values match the target project.
+
+   Enable these Firebase services:
+   - Email/Password Authentication
+   - Google Authentication, if Google sign-in is required
+   - Cloud Firestore
+   - Firebase Hosting
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Vite serves the application on port `3000` by default.
+
+## Firebase Configuration
+
+The project is currently configured for Firebase project `utilitarian-dominion-3bpf3` and Firestore database `ai-studio-853ea243-c0d3-4b8a-a498-955241de40e4`.
+
+Before using a new environment:
+
+- Enable the required authentication providers.
+- Add the deployed domain to Firebase Authentication authorized domains.
+- Deploy the Firestore rules and indexes.
+- Configure at least one authorized Super Administrator through `userRoles/{uid}` or the application's role bootstrap.
+- Ensure public pages do not expose private `users/{uid}` or `volunteers/{uid}` data.
+
+Deploy hosting and Firestore configuration:
+
+```bash
+npx firebase login
+npx firebase deploy --only firestore:rules,firestore:indexes,hosting --project utilitarian-dominion-3bpf3
+```
+
+Deploy only the component you changed:
+
+```bash
+npx firebase deploy --only firestore:rules --project utilitarian-dominion-3bpf3
+npx firebase deploy --only firestore:indexes --project utilitarian-dominion-3bpf3
+npx firebase deploy --only hosting --project utilitarian-dominion-3bpf3
+```
+
+## Available Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Vite development server on port 3000 |
+| `npm run lint` | Run the TypeScript no-emission check |
+| `npm run build` | Create a production build in `dist/` |
+| `npm run preview` | Preview the production build locally |
+| `npm run clean` | Remove generated `dist/` and `server.js` files |
+| `npx tsx --test tests/platform.test.ts firestore.rules.test.ts` | Run platform and Firestore rules tests |
+
+Additional test commands and emulator setup are documented in [Testing and Verification](docs/TESTING.md).
+
+## Validation
+
+Run the following before submitting changes:
+
+```bash
+npm run lint
+npm run build
+npx eslint -f json firestore.rules
+npx tsx --test tests/platform.test.ts firestore.rules.test.ts
+```
+
+Optional Firestore Emulator test:
+
+```bash
+npx firebase emulators:exec --only firestore "npx tsx --test firestore.rules.test.ts"
+```
+
+## Firestore Data Model
+
+The system uses 22 top-level Firestore collections, including:
+
+- `users` and `userRoles` for profiles and role-based access
+- `teams`, `contributions`, and `publicLeaderboard`
+- `stations`, `inventory`, `shifts`, and `attendance`
+- `volunteers`, `handovers`, and `incidents`
+- `rewardCatalog`, `rewardClaims`, and `rewardLedger`
+- `announcements`, `tickets`, and `auditLogs`
+- `publicStats`, `system`, `universities`, and `qrTokens`
+
+The canonical schema and field definitions are maintained in [firebase-blueprint.json](firebase-blueprint.json). See [Database Schema](docs/DATABASE_SCHEMA.md) for the collection overview.
+
+## Security Model
+
+- Firestore Rules are the primary authorization boundary.
+- Critical writes require a verified and active authenticated user.
+- Participants cannot approve their own contributions or create points directly.
+- Contribution verification uses a two-stage volunteer/admin workflow.
+- Reward claims and points spending are bound to atomic ledger and stock updates.
+- Private user and volunteer records are isolated from public visitors.
+- Audit records are append-only.
+- Demo records are separated from real records and can be cleared without affecting real data.
+
+Important Firebase Spark-tier constraint: Firestore transactions and rules run from trusted client workflows in this implementation. Cloud Functions/Admin SDK would be required for moving critical authority fully to a privileged server. Review [Security Documentation](docs/SECURITY.md) before production use.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database Schema](docs/DATABASE_SCHEMA.md)
+- [Security Model](docs/SECURITY.md)
+- [Setup and Deployment](docs/SETUP_AND_DEPLOYMENT.md)
+- [Testing and Verification](docs/TESTING.md)
+- [Walkthrough and Verification Summary](walkthrough.md)
+- [Assignment Output](assignment-output/GreenFest_DBMS_Assignment.md)
+
+## Current Status
+
+The core React/Firebase implementation is available and Firebase Hosting configuration is included. Before production use:
+
+- Deploy and verify the latest Firestore Rules and indexes.
+- Test authentication and all role workflows against the target Firebase project.
+- Verify the Super Administrator bootstrap and role provisioning process.
+- Replace or remove demo data.
+- Complete privacy, retention, and operational policy review.
+- Decide whether to retain Spark-tier client transactions or migrate critical operations to Cloud Functions.
